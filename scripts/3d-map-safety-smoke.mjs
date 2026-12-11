@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const read=p=>fs.readFileSync(p,'utf8');
 const html=read('wwwroot/portal.html');
 const three=read('wwwroot/js/ams-dual-map-3d-v41.js');
-const css=read('wwwroot/css/ams-dual-map-3d-v41.css');
+const css=read('wwwroot/css/portal.css'); // R115: consolidated
 const app=read('wwwroot/js/app.js');
 // Crucial: existing 2D SVG nodes, selectors, controls, diagrams and charts are untouched.
 for(const id of ['telemetryMapFirst','trajectoryCompareSvg','compareFocusStage','compareFocusSvg',
@@ -11,7 +11,8 @@ for(const id of ['telemetryMapFirst','trajectoryCompareSvg','compareFocusStage',
  assert.ok(html.includes('id="'+id+'"')||['trajectoryCompareSvg'].includes(id),'Missing original 2D node: '+id);
 }
 assert.match(html,/<script type="module" src="js\/ams-dual-map-3d-v41\.js/);
-assert.match(html,/css\/ams-dual-map-3d-v41\.css/);
+assert.match(html,/css\/portal\.css/);
+assert.match(css,/\/\* \u2500\u2500 ams-dual-map-3d-v41\.css \u2500\u2500 \*\//);
 assert.ok(html.indexOf('ams-dual-map-3d-v41.js')>html.indexOf('js/app.js'), '3D must be additive, after original app');
 // 2D MUST be the default; Three.js may only load on explicit 3D click.
 assert.match(three,/name==='2D'/);

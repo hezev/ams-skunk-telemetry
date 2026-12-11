@@ -1,9 +1,0 @@
-/* Setup Lab compact layout; Overlay Builder removed. */
-#setup-lab .ams-premium-grid{grid-template-columns:minmax(270px,1.1fr) minmax(390px,1.65fr) minmax(230px,.95fr)!important;align-items:start;gap:3px!important}
-#setup-lab .ams-setup-row{display:grid;grid-template-columns:110px minmax(80px,1fr) 38px;align-items:center;gap:5px;padding:5px!important;border-bottom:1px solid #2c3847}
-#setup-lab .ams-setup-row span{font-size:11px}
-#setup-lab .ams-setup-row output{text-align:right;font-variant-numeric:tabular-nums}
-#setup-lab #setupCatalog{max-height:520px;overflow:auto}
-#setup-lab .ams-plot{max-height:150px!important;overflow:hidden}
-@media(max-width:1150px){#setup-lab .ams-premium-grid{grid-template-columns:1fr 1fr!important}#setup-lab .ams-premium-grid>.ams-concept-card:nth-child(2){grid-column:1/-1;grid-row:2}}
-@media(max-width:700px){#setup-lab .ams-premium-grid{grid-template-columns:1fr!important}#setup-lab .ams-premium-grid>.ams-concept-card:nth-child(2){grid-column:auto;grid-row:auto}}

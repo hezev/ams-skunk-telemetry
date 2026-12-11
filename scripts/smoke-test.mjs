@@ -47,7 +47,7 @@ if(mapPos<0||chartPos<0||analysisPos<0||!(mapPos<chartPos&&chartPos<analysisPos)
   throw new Error("Telemetry map / charts / analysis order regression");
 }
 const expand=read("wwwroot/js/ams-telemetry-expand.js");
-const compact=read("wwwroot/css/ams-telemetry-expand.css");
+const compact=read("wwwroot/css/portal.css"); // R115: legacy layers consolidated, cascade order kept
 try{new Function(expand);}catch(err){throw new Error("Telemetry expand syntax: "+err.message);}
 for(const token of ["ams-trajectory-coach-panel","trajectory-coach-current","trajectory-coach-table-wrap","telemetryMapFirst","ams-chart-expanded","AMSCharts?.drawAll"]){
   if(!expand.includes(token))throw new Error("Missing map, coach or chart expansion integration: "+token);
@@ -64,16 +64,20 @@ const assetRefs=[...index.matchAll(/<(?:script|link)\b[^>]*(?:src|href)="((?:css
 for(const asset of assetRefs){
   if(!fs.existsSync("wwwroot/"+asset))throw new Error("Missing deployed asset: "+asset);
 }
-const cssOrder=assetRefs.filter(path=>path.endsWith(".css"));
-const idx=path=>cssOrder.indexOf(path);
+// R115: the legacy layers live in css/portal.css in their original cascade order, one marker per source.
+const bundle=read("wwwroot/css/portal.css");
+const idx=name=>bundle.indexOf("/* \u2500\u2500 "+name+" \u2500\u2500 */");
 for(const [before,after] of [
-  ["css/ams-square-compact.css","css/ams-workstation-v7.css"],
-  ["css/ams-telemetry-expand.css","css/ams-workstation-v7.css"],
-  ["css/ams-workstation-v7.css","css/ams-dashboard-engineer-v8.css"],
-  ["css/ams-dashboard-engineer-v8.css","css/ams-records-setup-v9.css"]
+  ["ams-square-compact.css","ams-workstation-v7.css"],
+  ["ams-telemetry-expand.css","ams-workstation-v7.css"],
+  ["ams-workstation-v7.css","ams-dashboard-engineer-v8.css"],
+  ["ams-dashboard-engineer-v8.css","ams-records-setup-v9.css"]
 ]){
   if(idx(before)<0||idx(after)<0||idx(before)>=idx(after))throw new Error("Workstation CSS load order regression: "+before+" -> "+after);
 }
+const cssLinks=assetRefs.filter(path=>path.endsWith(".css"));
+if(cssLinks[0]!=="css/portal.css"||!cssLinks.includes("css/ams-polish-r112.css")||cssLinks.indexOf("css/portal.css")>cssLinks.indexOf("css/ams-polish-r112.css"))
+  throw new Error("portal.css must load first, before the desktop layers");
 if(index.includes('data-view="overlay-builder"'))throw new Error("Overlay Builder unexpectedly restored to navigation");
 
 

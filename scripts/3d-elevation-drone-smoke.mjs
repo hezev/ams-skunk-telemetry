@@ -3,7 +3,7 @@ import vm from 'node:vm';
 import assert from 'node:assert/strict';
 const trackSource=fs.readFileSync('wwwroot/js/track-map.js','utf8');
 const script=fs.readFileSync('wwwroot/js/ams-dual-map-3d-v41.js','utf8');
-const styles=fs.readFileSync('wwwroot/css/ams-dual-map-3d-v41.css','utf8');
+const styles=fs.readFileSync('wwwroot/css/portal.css','utf8'); // R115: consolidated
 const html=fs.readFileSync('wwwroot/portal.html','utf8');
 const sandbox={window:{}};
 vm.runInNewContext(trackSource,sandbox);
