@@ -34,7 +34,7 @@
   async function authRequest(path,options={}){
     const response=await fetch(AMS_CONFIG.supabaseUrl+'/auth/v1'+path,{...options,headers:{...AMSAuth.headers(options.token),...(options.headers||{})}});
     const data=await response.json().catch(()=>({}));
-    if(!response.ok)throw new Error(data.msg||data.error_description||data.message||'Não foi possível concluir o pedido. Tenta novamente.');
+    if(!response.ok)throw new Error(response.status===429?'Demasiadas tentativas. Aguarda um pouco e tenta de novo.':response.status===422&&mode==='reset'?'A palavra-passe não foi aceite: tem de ser mais forte e diferente da anterior.':'Não foi possível concluir o pedido. Tenta novamente.');
     return data;
   }
   byId('createAccount').addEventListener('click',()=>{setMode('signup');email.focus();});
@@ -79,7 +79,11 @@
       const error=params.get('error_description');
       if(error||params.has('error')){report('O link não é válido ou expirou. Pede um novo link de recuperação.',true);return;}
       const token=params.get('access_token'),type=params.get('type');
-      if(!token||!['recovery','signup','invite','magiclink','email_change'].includes(type)){report('Link de autenticação não reconhecido. Inicia sessão ou pede um novo link.',true);return;}
+      // R115: tokens in a link only open a password reset. Any other link type (e.g. a crafted link
+      // carrying someone else's session) is never saved as this browser's session.
+      if(token&&type==='invite'){setMode('recover');report('Convite aceite. Para criares a palavra-passe, pede aqui um link de recuperação para o teu email.',false);return;}
+      if(token&&type!=='recovery'&&['signup','magiclink','email_change'].includes(type)){report('Email confirmado. Inicia sessão com o teu email e palavra-passe.',false);return;}
+      if(!token||type!=='recovery'){report('Link de autenticação não reconhecido. Inicia sessão ou pede um novo link.',true);return;}
       setBusy(true);
       try{
         const user=await authRequest('/user',{token});
@@ -87,7 +91,6 @@
         const session={access_token:token,refresh_token:params.get('refresh_token')||'',token_type:'bearer',expires_at:Math.floor(Date.now()/1000)+ttl,user};
         setBusy(false);
         if(type==='recovery'){recovery=session;setMode('reset');email.value=user.email||'';password.focus();}
-        else{AMSAuth.user=user;AMSAuth.save(session);location.replace('portal.html');}
       }catch{setBusy(false);report('Não foi possível validar o link. Pede um novo link ou tenta novamente com ligação à Internet.',true);}
       return;
     }

@@ -4,7 +4,9 @@ window.AMSAnalysis = {
   prepareLap(detail){
     const raw=Array.isArray(detail?.telemetry)?detail.telemetry:[];
     const valid=raw.map((s,i)=>{
-      const p=Number.isFinite(Number(s?.position))?Number(s.position):Number(s?._p)*100;
+      const pct=["trackPositionPct","position"].map(k=>s?.[k]).find(v=>v!==null&&v!==""&&Number.isFinite(Number(v)));
+      const unit=[s?._p,s?.lapDistPct,s?.LapDistPct].find(v=>v!==null&&v!==""&&Number.isFinite(Number(v)));
+      const p=pct!==undefined?Number(pct):Number(unit)*100;
       const timeValue=[s?.t,s?.sessionTime,s?.session_time,s?.lapTime]
         .map(Number).find(Number.isFinite);
       if(!Number.isFinite(p)) return null;
@@ -13,9 +15,9 @@ window.AMSAnalysis = {
 
     if(!valid.length) return {detail,samples:[],lapTimeSec:Number(detail?.lap_time_ms||0)/1000};
 
-    const timed=valid.filter(s=>Number.isFinite(s._rawTime));
-    const t0=timed[0]?._rawTime??0;
-    const t1=timed[timed.length-1]?._rawTime??t0;
+    const times=valid.map(s=>s._rawTime).filter(Number.isFinite);
+    const t0=times.length?times.reduce((a,b)=>Math.min(a,b)):0;
+    const t1=times.length?times.reduce((a,b)=>Math.max(a,b)):t0;
     const official=Number(detail?.lap_time_ms)/1000;
     const rawDuration=Math.max(.001,t1-t0);
     const lapTimeSec=Number.isFinite(official)&&official>0?official:rawDuration;

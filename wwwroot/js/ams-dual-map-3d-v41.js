@@ -4,7 +4,8 @@
  * Real alt_m from validated GPS references is used when available.
  * Missing vertical data is explicitly flagged; camber/banking never fabricated.
  */
-const THREE_URL='https://cdn.jsdelivr.net/npm/three@0.166.1/build/three.module.js';
+// R115: three.js 0.166.1 is served from this site (npm tarball verified by its sha512 integrity), not a CDN.
+const THREE_URL=new URL('../vendor/three/three.module.min.js',import.meta.url).href;
 const track=window.AMSTrack;
 if(track){
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -196,16 +197,18 @@ class Engine{
   }
   this.model=null;this.markers={};this.followTarget=null;this.followForward=null;this.followLook=null;this.followReady=false;
  }
+ // R115: the compare view has its own map context (app.js compareTrack()).
+ src(){return this.view?.id==='compare'?(window.AMSCompareTrack||track):track;}
  geometryContext(){
-  const raw=track.centerline;
-  if(!validPts(raw)||!track.reference)return null;
+  const raw=this.src().centerline;
+  if(!validPts(raw)||!this.src().reference)return null;
   const xs=raw.map(p=>p.x),ys=raw.map(p=>p.y);
   const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
   const span=Math.max(maxX-minX,maxY-minY,1);
   if(!Number.isFinite(span)||span<1e-5)return null;
   const scale=120/span,cx=(minX+maxX)/2,cy=(minY+maxY)/2;
-  const profile=track.elevationProfile;
-  const metresPerUnit=track.viewUnitsToMeters?.();
+  const profile=this.src().elevationProfile;
+  const metresPerUnit=this.src().viewUnitsToMeters?.();
   const hasElevation=!!profile&&profile.heights?.length===raw.length&&
    Number.isFinite(profile.minimumM)&&Number.isFinite(profile.maximumM)&&
    finite(metresPerUnit)&&metresPerUnit>0;
@@ -314,7 +317,7 @@ class Engine{
   const ctx=data,to=ctx.toWorld,T=this.T;
   const pts=ctx.pts.filter((_,i)=>i%Math.max(1,Math.floor(ctx.pts.length/1600))===0)
    .map((p,i,a)=>to({...p,p:(i*Math.max(1,Math.floor(ctx.pts.length/1600)))/ctx.pts.length}));
-  const meterRatio=track.viewUnitsToMeters?.();
+  const meterRatio=this.src().viewUnitsToMeters?.();
   // Width is illustrative when only a centerline is available.
   const roadW=finite(meterRatio)&&meterRatio>0?clamp(13/meterRatio*ctx.scale,1.7,5):3;
   const roadColor=new T.Color(0x465563),edgeColor=new T.Color(0x99b8c6);
@@ -333,7 +336,7 @@ class Engine{
    const startMesh=new T.Mesh(new T.BoxGeometry(roadW+1.6,.1,.6),new T.MeshBasicMaterial({color:0xf1f8ff}));
    startMesh.position.copy(first);startMesh.position.y=first.y+.15;startMesh.rotation.y=-ang+Math.PI/2;this.root.add(startMesh);
   }
-  const obj=this.view.id==='telemetry'?track.trajectoryCompare:track.focusedCompare;
+  const obj=this.view.id==='telemetry'?this.src().trajectoryCompare:this.src().focusedCompare;
   if(this.view.id==='telemetry'){
    this.showTrajectory(obj?.ref,0x3494df,viewers.telemetry.currentLap?.ref,.068);
    this.showTrajectory(obj?.a,0xf33c56,viewers.telemetry.currentLap?.lap,.06);
@@ -345,7 +348,7 @@ class Engine{
    if(obj?.a?.points?.length)this.marker('a',0xff4259,1.65);
    if(obj?.ref?.points?.length)this.marker('ref',0x3baaff,1.4);
   }
-  const source=String(track.reference?.source||'referência validada');
+  const source=String(this.src().reference?.source||'referência validada');
   if(this.view.channel==='track'||this.view.id==='compare')this.empty(
    (data.hasElevation
      ?'RELEVO GPS · '+source+' · '+data.profile.minimumM.toFixed(0)+'–'+data.profile.maximumM.toFixed(0)+' m · vertical '+this.view.reliefScale+'× (ilustração)'
@@ -356,26 +359,26 @@ class Engine{
  // elevation; trajectoryPoint() intentionally returns only p/x/y for the 2D
  // renderer and must not be changed.
  surfacePoint(fit,progress,offset=0){
-  const point=track.trajectoryPoint(fit?.points,progress);
+  const point=this.src().trajectoryPoint(fit?.points,progress);
   if(!point||!this.model)return null;
-  const mapped=track.mappedProgress?.(fit?.sync,progress);
+  const mapped=this.src().mappedProgress?.(fit?.sync,progress);
   const station=finite(mapped)?mapped:progress;
   return this.model.toWorld({...point,q:station},offset);
  }
  moveCars(){
   if(!this.model)return;
-  const obj=this.view.id==='telemetry'?track.trajectoryCompare:track.focusedCompare;
-  const pA=this.view.id==='telemetry'?track.progress:obj?.progressA??obj?.progress??0;
-  const pRef=this.view.id==='telemetry'?track.progress:obj?.progressRef??obj?.progress??0;
+  const obj=this.view.id==='telemetry'?this.src().trajectoryCompare:this.src().focusedCompare;
+  const pA=this.view.id==='telemetry'?this.src().progress:obj?.progressA??obj?.progress??0;
+  const pRef=this.view.id==='telemetry'?this.src().progress:obj?.progressRef??obj?.progress??0;
   for(const [name,fit,p] of [['a',obj?.a,pA],['ref',obj?.ref,pRef]]){
    const marker=this.markers[name];if(!marker)continue;
-   const point=track.trajectoryPoint(fit?.points,finite(p)?p:0);
+   const point=this.src().trajectoryPoint(fit?.points,finite(p)?p:0);
    if(!point){marker.visible=false;continue;}
    const ground=this.surfacePoint(fit,p,.085);
    if(!ground){marker.visible=false;continue;}
    marker.visible=true;marker.position.copy(ground);
-   const before=track.trajectoryPoint(fit.points,clamp(p-.003,0,1));
-   const after=track.trajectoryPoint(fit.points,clamp(p+.003,0,1));
+   const before=this.src().trajectoryPoint(fit.points,clamp(p-.003,0,1));
+   const after=this.src().trajectoryPoint(fit.points,clamp(p+.003,0,1));
    if(before&&after){
     const a=this.surfacePoint(fit,clamp(p-.003,0,1));
     const b=this.surfacePoint(fit,clamp(p+.003,0,1));

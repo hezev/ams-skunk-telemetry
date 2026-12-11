@@ -1,0 +1,71 @@
+/* AMS design tokens — «Muro das Boxes» (R110).
+   Fonte única de cor, tipo, raio e espaçamento. Carregado em último lugar no index.html.
+   As camadas antigas continuam ativas; os aliases abaixo fazem-nas usar estes tokens
+   sem mudar HTML. Retirar cada alias quando a camada antiga correspondente sair. */
+:root{
+  /* Superfícies */
+  --ams-bg-0:#07090C;        /* fundo da aplicação e da janela */
+  --ams-bg-1:#0E1217;        /* painéis e cartões */
+  --ams-bg-2:#151B22;        /* painel elevado, hover, cabeçalhos de tabela */
+  --ams-bg-3:#1C232C;        /* inputs, segmento selecionado, zebra */
+  --ams-line:#232B35;        /* única cor de borda/divisória (1 px) */
+  --ams-line-strong:#34404D; /* foco suave, separadores de grupo */
+  /* Texto */
+  --ams-text:#F2F5F8;        /* texto principal e números */
+  --ams-text-2:#A3AEBB;      /* rótulos e texto secundário (mínimo para rótulos) */
+  --ams-text-3:#6B7685;      /* placeholders e desativado — nunca informação essencial */
+  /* Marca: só logótipo, navegação ativa e ação primária */
+  --ams-brand:#E5232F;
+  --ams-brand-press:#B81C26;
+  /* Semântica */
+  --ams-live:#2FD47A;        /* em direto/ligado, delta de ganho */
+  --ams-loss:#FF5A5F;        /* delta de perda, erros (sempre com sinal ou ícone) */
+  --ams-warn:#FFB020;        /* avisos, bandeira amarela, dados degradados */
+  --ams-lapA:#FFC93C;        /* série da volta A */
+  --ams-ref:#3AA0FF;         /* série da referência */
+  --ams-best:#B46CFF;        /* melhor absoluto da sessão */
+  --ams-focus:#5AD7F0;       /* anel de foco do teclado */
+  /* Tipo */
+  --ams-font:'Inter','Segoe UI Variable','Segoe UI',system-ui,sans-serif;
+  --ams-fs-label:11px;       /* overline/rótulo: 600, maiúsculas, tracking .06em */
+  --ams-fs-caption:12px;
+  --ams-fs-dense:13px;
+  --ams-fs-body:15px;
+  --ams-fs-card:18px;
+  --ams-fs-section:22px;
+  --ams-fs-kpi:28px;
+  --ams-fs-hero:40px;
+  --ams-fs-page:32px;
+  --ams-tracking-label:.06em;
+  /* Forma e espaço */
+  --ams-radius-control:6px;
+  --ams-radius-panel:8px;
+  --ams-space-1:4px;
+  --ams-space-2:8px;
+  --ams-space-3:12px;
+  --ams-space-4:16px;
+  --ams-space-5:24px;
+
+  /* Aliases das camadas antigas definidas em :root */
+  --bg:var(--ams-bg-0);
+  --panel:var(--ams-bg-1);
+  --panel2:var(--ams-bg-2);
+  --panel3:var(--ams-bg-0);
+  --line:var(--ams-line);
+  --text:var(--ams-text);
+  --muted:var(--ams-text-2);
+  --red:var(--ams-brand);
+  --blue:var(--ams-ref);
+  --green:var(--ams-live);
+  --ams-red:var(--ams-brand);
+  --ams-blue:var(--ams-ref);
+  --ams-hot:var(--ams-brand);
+  --ams-cool:var(--ams-ref);
+  --ams-mock-red:var(--ams-brand);
+  --ams-ref-accent:var(--ams-brand);
+}
+/* Aliases das camadas antigas definidas por página (mesmo seletor, carregado depois). */
+#dashboard,#engineer{--finish-red:var(--ams-brand);--finish-blue:var(--ams-ref);--ams-ws-red:var(--ams-brand);--ams-ws-blue:var(--ams-ref)}
+#records,#setup-lab{--finish-red:var(--ams-brand);--finish-blue:var(--ams-ref);--ws9-red:var(--ams-brand);--ws9-blue:var(--ams-ref);--setup-red:var(--ams-brand);--setup-blue:var(--ams-ref)}
+#telemetry,#compare{--v11-red:var(--ams-brand);--v11-blue:var(--ams-ref);--work-red:var(--ams-brand);--work-blue:var(--ams-ref)}
+:is(#apex,#skunkEngineerSettings){--skunk-accent:var(--ams-brand)}

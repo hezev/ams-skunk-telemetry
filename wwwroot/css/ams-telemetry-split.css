@@ -1,0 +1,84 @@
+/* R111 — Telemetria em duas colunas (pedido do utilizador, 11/12/2026).
+   Esquerda: indicadores da volta por cima do mapa, fixos (sticky) enquanto a página desce.
+   Direita: gráficos e análise, que são o que faz scroll. Aspeto das maquetes (tokens --ams-*).
+   Só CSS: mantém IDs, ordem do DOM, editor de layout, 2D/3D e ligações JS. Abaixo de 1100 px
+   fica o layout anterior (uma coluna). */
+@media (min-width:1100px){
+  body #telemetry.view.active{
+    --ams-split-left:clamp(400px,40%,620px);
+    --ams-split-top:58px; /* ajustado pelo telemetry-floating-map.js à altura real da barra de topo */
+    display:grid!important;
+    grid-template-columns:var(--ams-split-left) minmax(0,1fr);
+    grid-template-rows:auto auto 1fr;
+    column-gap:8px;
+    align-items:start;
+  }
+  body #telemetry.view.active>.titlebar{grid-column:1/-1;grid-row:1}
+
+  /* Esquerda, fixa: indicadores em cima, mapa a ocupar o resto da altura da janela. */
+  body #telemetry.view.active>.telemetry-map-kpi-layout{
+    grid-column:1;grid-row:2/span 2;
+    position:sticky;top:var(--ams-split-top);
+    display:flex!important;flex-direction:column;gap:8px;
+    height:calc(100vh - var(--ams-split-top) - 12px);min-height:360px;
+    margin:0!important;
+  }
+  body #telemetry.view.active>.telemetry-map-kpi-layout>.telemetry-kpis{
+    order:-1;flex:none;
+    display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-template-rows:none!important;
+    gap:1px!important;margin:0!important;padding:0!important;
+    background:var(--ams-line)!important;border:1px solid var(--ams-line)!important;border-radius:var(--ams-radius-panel,8px);overflow:hidden;
+  }
+  body #telemetry.view.active>.telemetry-map-kpi-layout>.telemetry-kpis>.metric{
+    min-height:0!important;height:auto!important;margin:0!important;padding:9px 12px!important;
+    background:var(--ams-bg-1)!important;border:0!important;border-left:0!important;border-radius:0!important;box-shadow:none!important;
+  }
+  body #telemetry.view.active>.telemetry-map-kpi-layout>.telemetry-kpis>.metric::before,
+  body #telemetry.view.active>.telemetry-map-kpi-layout>.telemetry-kpis>.metric::after{display:none!important}
+  body #telemetry.view.active>.telemetry-map-kpi-layout>.telemetry-kpis>.metric>span{
+    color:var(--ams-text-3)!important;font-size:10.5px!important;font-weight:600!important;letter-spacing:.5px!important;text-transform:uppercase;
+  }
+  body #telemetry.view.active>.telemetry-map-kpi-layout>.telemetry-kpis>.metric>strong{
+    color:var(--ams-text)!important;font-size:clamp(17px,1.35vw,22px)!important;font-weight:700!important;
+    font-variant-numeric:tabular-nums!important;line-height:1.2!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  /* Cores das maquetes: volta A amarela, referência azul. */
+  body #telemetry.view.active>.telemetry-map-kpi-layout>.telemetry-kpis>.metric:nth-child(1)>span{color:var(--ams-lapA)!important}
+  body #telemetry.view.active>.telemetry-map-kpi-layout>.telemetry-kpis>.metric:nth-child(3)>span{color:var(--ams-ref)!important}
+
+  body #telemetry.view.active>.telemetry-map-kpi-layout>#telemetryMapFirst{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+  body #telemetry.view.active>.telemetry-map-kpi-layout>#telemetryMapFirst>.card{
+    flex:1 1 auto;min-height:0;display:flex!important;flex-direction:column;margin:0!important;
+    background:var(--ams-bg-1)!important;border:1px solid var(--ams-line)!important;border-radius:var(--ams-radius-panel,8px)!important;box-shadow:none!important;
+  }
+  body #telemetry.view.active>.telemetry-map-kpi-layout>#telemetryMapFirst>.card::before{display:none!important}
+  body #telemetry.view.active>.telemetry-map-kpi-layout>#telemetryMapFirst .card-head{flex:none;flex-wrap:wrap;row-gap:4px;background:transparent!important;border-bottom:1px solid var(--ams-line)!important;box-shadow:none!important}
+  body #telemetry.view.active>.telemetry-map-kpi-layout>#telemetryMapFirst .trajectory-stage{background:var(--ams-bg-0)!important;border-color:var(--ams-line)!important}
+  body #telemetry.view.active>.telemetry-map-kpi-layout>#telemetryMapFirst .trajectory-stage{
+    flex:1 1 auto;height:auto!important;min-height:240px!important;max-height:none!important;
+  }
+  body #telemetry.view.active>.telemetry-map-kpi-layout>#telemetryMapFirst .trajectory-readout{flex:none}
+
+  /* Direita: gráficos num só painel, uma linha por canal (maquete), e a análise por baixo. */
+  body #telemetry.view.active>.telemetry-grid{
+    grid-column:2;grid-row:2;
+    grid-template-columns:minmax(0,1fr)!important;gap:0!important;margin:0 0 8px!important;
+    background:var(--ams-bg-1);border:1px solid var(--ams-line);border-radius:var(--ams-radius-panel,8px);overflow:hidden;
+  }
+  body #telemetry.view.active>.telemetry-grid>.card{
+    grid-column:1/-1!important;margin:0!important;
+    background:transparent!important;border:0!important;border-bottom:1px solid var(--ams-line)!important;border-radius:0!important;box-shadow:none!important;
+  }
+  body #telemetry.view.active>.telemetry-grid>.card:last-child{border-bottom:0!important}
+  body #telemetry.view.active>.telemetry-grid>.card::before{display:none!important}
+  body #telemetry.view.active>.telemetry-grid .ams-chart-vertical-title{color:var(--ams-text-2)!important;border-right:1px solid var(--ams-line)}
+  body #telemetry.view.active>#engineeringAnalysisMount{grid-column:2;grid-row:3;min-width:0}
+
+  /* Cabeçalho mais compacto, como nas maquetes. */
+  body #telemetry.view.active>.titlebar{min-height:0!important;padding:8px 12px!important;margin:0 0 8px!important;
+    background:var(--ams-bg-1)!important;border:1px solid var(--ams-line)!important;border-radius:var(--ams-radius-panel,8px)!important;box-shadow:none!important}
+  body #telemetry.view.active>.titlebar::before{display:none!important}
+  body #telemetry.view.active>.titlebar h1{font-size:22px!important;font-weight:800!important;font-style:italic;letter-spacing:0!important;line-height:1.2!important}
+  body #telemetry.view.active>.titlebar p{color:var(--ams-text-3)!important;font-size:12px!important;letter-spacing:0!important;text-transform:none!important}
+  body #telemetry.view.active>.titlebar select{background:var(--ams-bg-0)!important;border:1px solid var(--ams-line-strong)!important;border-radius:var(--ams-radius-control,6px)!important;color:var(--ams-text)!important}
+}

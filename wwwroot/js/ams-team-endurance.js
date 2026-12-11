@@ -5,7 +5,7 @@
   const t=(pt,en)=>lang()==='en'?en:pt;
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   let team=null,account=null,epoch=0,busy=false,available=true,sharedLaps=[],contextLaps=[],plan=null,planInput=null,invite=null;
-  let signature='',draftRoster=new Map(),rosterOrder=[];
+  let signature='',draftRoster=new Map(),rosterOrder=[],peerCache={key:'',at:0,rows:[]};
   const who=()=>window.AMSAuth?.user?.id;
   const names=()=>team?.members||[{id:who(),pilot_name:window.AMSAuth?.user?.user_metadata?.pilot_name||t('Tu','You')}].filter(m=>m.id);
   const peers=()=>names().filter(m=>m.id!==who()).map(m=>m.id);
@@ -95,7 +95,7 @@
   function renderSharedLaps(){
     const body=$('#teamSharedLaps');if(!body)return;
     const filter=$('#teamPilotFilter')?.value;
-    const rows=contextLaps.filter(l=>!filter||l.pilot_id===filter).slice(0,500);
+    const rows=contextLaps.filter(l=>!filter||l.pilot_id===filter).sort((a,b)=>(Date.parse(b.completed_at)||0)-(Date.parse(a.completed_at)||0)).slice(0,500);
     body.innerHTML=rows.map(l=>`<tr><td>${esc(names().find(m=>m.id===l.pilot_id)?.pilot_name||t('Tu','You'))}</td><td>${esc(l.circuit)}</td><td>${esc(l.car)}</td><td>${formatLap(l.lap_time_ms)}</td><td>${esc(l.completed_at?new Date(l.completed_at).toLocaleString(lang()==='en'?'en-GB':'pt-PT'):'—')}</td><td>${button('open_lap',t('Analisar','Analyse'),l.id)}</td></tr>`).join('')||`<tr><td colspan="6">${t('Sem voltas sincronizadas para este membro.','No synced laps for this member.')}</td></tr>`;
   }
   const formatLap=ms=>{const s=Number(ms)/1000;return Number.isFinite(s)&&s>0?Math.floor(s/60)+':'+(s%60).toFixed(3).padStart(6,'0'):'—';};
@@ -182,6 +182,7 @@
       return `<div class="endurance-driver" data-driver="${esc(m.id)}"><div class="endurance-driver-order"><label><input data-enabled type="checkbox" ${draft?.enabled===false?'':'checked'}> ${index+1}. ${esc(m.pilot_name)}</label><span><button type="button" data-move="-1" class="ams-secondary" aria-label="${t('Subir piloto','Move driver up')}" ${index===0?'disabled':''}>↑</button><button type="button" data-move="1" class="ams-secondary" aria-label="${t('Descer piloto','Move driver down')}" ${index===members.length-1?'disabled':''}>↓</button></span></div><label>${t('Ritmo (s/volta)','Pace (s/lap)')}<input data-pace type="number" min="5" max="7200" step="0.001" value="${esc(draft?.pace??(measured?.seconds.toFixed(3)||''))}"></label><small>${measured?t('Base gravada: ','Recorded base: ')+measured.seconds.toFixed(3)+' s · '+measured.count+' '+t('voltas','laps'):t('Sem voltas nesta combinação · ritmo manual','No laps in this combination · manual pace')}</small></div>`;
     }).join('')||`<p>${t('Inicia sessão para selecionar os pilotos.','Sign in to select drivers.')}</p>`;
   }
+  const renderRosterLater=e=>{if(e.currentTarget.contains(e.relatedTarget))return;e.currentTarget.removeEventListener('focusout',renderRosterLater);captureRoster();renderRoster();};
   function invalidate(){plan=null;planInput=null;renderResult();renderPlanTools();$('#enduranceStatus').textContent=t('Calcula novamente após alterar os dados.','Recalculate after changing the inputs.');}
   function readInput(){
     const form=$('#enduranceForm'),input=Object.fromEntries(fields.map(([id])=>[id,form.elements[id].value]));
@@ -237,9 +238,11 @@
   }
   window.AMSTeams=Object.freeze({refresh,getMembers:()=>names().map(m=>({...m})),getPeerIds:()=>[...peers()],
     async augmentLaps(token,own){
-      const id=who();await refresh({announce:false});const revision=epoch;
-      const ids=peers();let rows=[];
-      if(ids.length){const query=new URLSearchParams({select:'id,pilot_id,local_lap_id,simulator,circuit,car,lap_time_ms,completed_at,lap_number,session_id,verified',pilot_id:'in.('+ids.join(',')+')',order:'completed_at.desc',limit:'500'});rows=await AMSSupabase.request('/rest/v1/ams_laps?'+query,{token})||[];}
+      // Membership comes from the cached snapshot (module timer refreshes it every 30 s); peer laps are re-fetched at most every 30 s.
+      const id=who();if(!signature&&available)await refresh({announce:false});const revision=epoch;
+      const ids=peers(),key=JSON.stringify([id,revision,ids]);let rows=[];
+      if(ids.length&&peerCache.key===key&&Date.now()-peerCache.at<30000)rows=peerCache.rows;
+      else if(ids.length){const query=new URLSearchParams({select:'id,pilot_id,local_lap_id,simulator,circuit,car,lap_time_ms,completed_at,lap_number,session_id,verified',pilot_id:'in.('+ids.join(',')+')',order:'completed_at.desc',limit:'500'});rows=await AMSSupabase.request('/rest/v1/ams_laps?'+query,{token})||[];if(id===who()&&revision===epoch)peerCache={key,at:Date.now(),rows};}
       if(id!==who()||revision!==epoch)return [];
       sharedLaps=rows.filter(l=>ids.includes(l.pilot_id));
       const all=[...new Map([...own,...sharedLaps].map(l=>[l.id,l])).values()];
@@ -247,12 +250,12 @@
       const nextContext=all.filter(l=>members.has(l.pilot_id));
       const changed=JSON.stringify(contextLaps)!==JSON.stringify(nextContext);
       contextLaps=nextContext;
-      if(changed){refreshContexts();captureRoster();renderRoster();renderSharedLaps();}
+      if(changed){refreshContexts();const roster=$('#enduranceRoster');if(roster?.contains(document.activeElement))roster.addEventListener('focusout',renderRosterLater);else{captureRoster();renderRoster();}renderSharedLaps();}
       return all;
     }
   });
   document.addEventListener('ams-auth-changed',()=>{
-    if(account===who())return;account=who();epoch++;team=null;invite=null;available=true;signature='';contextLaps=[];sharedLaps=[];draftRoster.clear();rosterOrder=[];plan=null;planInput=null;
+    if(account===who())return;account=who();epoch++;team=null;invite=null;available=true;signature='';contextLaps=[];sharedLaps=[];peerCache={key:'',at:0,rows:[]};draftRoster.clear();rosterOrder=[];plan=null;planInput=null;
     renderTeam();refreshContexts();renderRoster();renderResult();renderPlanTools();if(who())void refresh();
   });
   document.addEventListener('ams:languagechange',()=>{

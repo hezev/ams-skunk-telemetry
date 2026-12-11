@@ -13,7 +13,7 @@ document.addEventListener('ams-compare-data',e=>{
  const {lapA,lapB,circuit}=e.detail||{};
  grid.replaceChildren();
  if(!lapA?.samples?.length||!lapB?.samples?.length){state.textContent='Telemetria insuficiente para analisar curvas.';return;}
- const track=window.AMSTrack,analysis=window.AMSAnalysis;
+ const track=e.detail?.track||window.AMSTrack,analysis=window.AMSAnalysis;
  const corners=track?.detectCorners?.()||[];
  if(!corners.length||!Array.isArray(track?.centerline)||track.centerline.length<50){
   state.textContent='Sem geometria validada suficiente para identificar curvas. Mantém-se disponível a análise por 20 zonas.';return;

@@ -11,13 +11,14 @@ card.append(title,summary,grid,note);
 const anchor=root.querySelector(".ams-phase-panel")||root.querySelector(".ams-geometry-corners");if(anchor)anchor.after(card);else root.append(card);
 const metric=(label,value)=>{const n=document.createElement("div"),a=document.createElement("span"),b=document.createElement("strong");a.textContent=label;b.textContent=value;n.append(a,b);grid.append(n);};
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const tr=(pt,en)=>window.AMSi18n?.getLanguage?.()==="en"?en:pt;
 const fmt=(n,s="")=>Number.isFinite(n)?n.toFixed(2)+s:"—";
-document.addEventListener("ams-compare-data",()=>{
+document.addEventListener("ams-compare-data",e=>{
  grid.replaceChildren();
  // renderFocusedCompare is called before this event is published by app.js.
- const t=window.AMSTrack,data=t?.focusedCompare,ref=t?.reference;
+ const t=e.detail?.track||window.AMSTrack,data=t?.focusedCompare,ref=t?.reference;
  if(!data?.a?.points?.length||!data?.ref?.points?.length||!t?.centerline?.length){
-  summary.textContent="Trajetórias ou mapa indisponíveis; não é possível verificar o alinhamento.";return;
+  summary.textContent=tr("Trajetórias ou mapa indisponíveis; não é possível verificar o alinhamento.","Trajectories or map unavailable; alignment cannot be verified.");return;
  }
  const a=data.a,b=data.ref,quality=Boolean(a.realGps&&b.realGps);
  const units=Number(t.viewUnitsToMeters?.());
@@ -33,15 +34,15 @@ document.addEventListener("ams-compare-data",()=>{
  const avg=(key)=>rows.length?rows.reduce((sum,r)=>sum+r[key],0)/rows.length:null;
  const max=(key)=>rows.length?Math.max(...rows.map(r=>r[key])):null;
  const meters=Number.isFinite(units)&&units>0?units:null;
- const show=(n)=>meters!==null?fmt(n*meters," m"):fmt(n," unid. mapa");
- summary.textContent=(quality?"GPS registado em ambas as voltas":"Pelo menos uma trajetória é estimada")+
-  " · "+rows.length+" posições comparadas · traçado: "+(ref?.lengthM?"referência "+Math.round(Number(ref.lengthM))+" m":"sem comprimento confirmado");
- metric("Modo",quality?"GPS ambas":"Estimado / misto");
- metric("Desvio médio A ao centro",show(avg("offA")));
- metric("Desvio médio Ref ao centro",show(avg("offB")));
- metric("Separação média A / Ref",show(avg("separation")));
- metric("Separação máxima",show(max("separation")));
- metric("Cobertura comparável",rows.length+"/101");
- note.textContent="Desvio ao eixo central NÃO é erro de localização: uma trajetória válida pode estar afastada do centro. Para medir precisão absoluta são necessários margens calibradas e GPS de referência.";
+ const show=(n)=>meters!==null?fmt(n*meters," m"):fmt(n,tr(" unid. mapa"," map units"));
+ summary.textContent=(quality?tr("GPS registado em ambas as voltas","GPS recorded on both laps"):tr("Pelo menos uma trajetória é estimada","At least one trajectory is estimated"))+
+  " · "+rows.length+tr(" posições comparadas · traçado: "," positions compared · track: ")+(ref?.lengthM?tr("referência ","reference ")+Math.round(Number(ref.lengthM))+" m":tr("sem comprimento confirmado","no confirmed length"));
+ metric(tr("Modo","Mode"),quality?tr("GPS ambas","GPS both"):tr("Estimado / misto","Estimated / mixed"));
+ metric(tr("Desvio médio A ao centro","Mean A offset from centre"),show(avg("offA")));
+ metric(tr("Desvio médio Ref ao centro","Mean Ref offset from centre"),show(avg("offB")));
+ metric(tr("Separação média A / Ref","Mean separation A / Ref"),show(avg("separation")));
+ metric(tr("Separação máxima","Maximum separation"),show(max("separation")));
+ metric(tr("Cobertura comparável","Comparable coverage"),rows.length+"/101");
+ note.textContent=tr("Desvio ao eixo central NÃO é erro de localização: uma trajetória válida pode estar afastada do centro. Para medir precisão absoluta são necessários margens calibradas e GPS de referência.","Offset from the centreline is NOT a location error: a valid trajectory may sit away from the centre. Measuring absolute accuracy requires calibrated track edges and reference GPS.");
 });
 })();

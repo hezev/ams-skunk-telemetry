@@ -1,3 +1,44 @@
+// R115: SVG from third parties (GitHub maps, iRacing CDN) is never inserted as HTML. Only drawing
+// elements and presentation attributes survive; scripts, foreignObject, images, links, event
+// handlers and external references are dropped, and the clean nodes are imported as DOM nodes.
+const AMS_SVG_ALLOWED=new Set(["svg","g","path","polyline","polygon","line","circle","ellipse","rect","defs","symbol","use","title","desc","lineargradient","radialgradient","stop","clippath","mask","pattern","text","tspan","marker"]);
+// <style> in inline SVG would apply to the whole portal, so simple ".class{prop:value}" rules from the
+// source document are copied onto matching elements as presentation attributes and the <style> is dropped.
+const AMS_SVG_STYLE_PROPS=new Set(["fill","stroke","stroke-width","stroke-linecap","stroke-linejoin","stroke-miterlimit","stroke-dasharray","stroke-dashoffset","opacity","fill-opacity","stroke-opacity","fill-rule","font-family","font-size","font-weight","text-anchor"]);
+function amsInlineSvgStyles(root){
+  if(!root?.querySelectorAll)return;
+  for(const style of [...root.querySelectorAll("style")]){
+    const css=String(style.textContent||"").replace(/\/\*[\s\S]*?\*\//g,"");
+    for(const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)){
+      const selectors=m[1].split(",").map(x=>x.trim());
+      if(!selectors.every(x=>/^\.[A-Za-z_][\w-]*$/.test(x)))continue;
+      const decls=m[2].split(";").map(d=>d.split(":")).filter(d=>d.length===2)
+        .map(([k,v])=>[k.trim().toLowerCase(),v.trim()])
+        .filter(([k,v])=>AMS_SVG_STYLE_PROPS.has(k)&&/^[#\w.%,\s()'"-]{1,80}$/.test(v)&&!/url\s*\(/i.test(v));
+      for(const sel of selectors)
+        for(const el of root.querySelectorAll("[class]"))
+          if(el.classList.contains(sel.slice(1)))
+            for(const [k,v] of decls)if(!el.hasAttribute(k))el.setAttribute(k,v);
+    }
+    style.remove();
+  }
+}
+function amsSafeSvgNodes(src){
+  amsInlineSvgStyles(src?.ownerDocument?.documentElement||src);
+  const walk=node=>{
+    for(const child of [...node.children]){
+      if(!AMS_SVG_ALLOWED.has(child.localName.toLowerCase())){child.remove();continue;}
+      for(const attr of [...child.attributes]){
+        const name=attr.name.toLowerCase(),value=String(attr.value||"");
+        const external=/url\(\s*['"]?(?!#)/i.test(value)||/javascript:|data:(?!image\/(png|jpeg|gif|webp))/i.test(value);
+        if(name.startsWith("on")||((name==="href"||name==="xlink:href")&&!value.startsWith("#"))||external)child.removeAttribute(attr.name);
+      }
+      walk(child);
+    }
+  };
+  walk(src);
+  return [...src.childNodes].filter(n=>n.nodeType===1||n.nodeType===3).map(n=>document.importNode(n,true));
+}
 window.AMSTrack = {
   phase:0,
   progress:0,
@@ -430,7 +471,7 @@ window.AMSTrack = {
       svg.style.pointerEvents="none";
       const vb=src.getAttribute("viewBox");
       if(vb)svg.setAttribute("viewBox",vb);
-      svg.innerHTML=src.innerHTML;
+      svg.replaceChildren(...amsSafeSvgNodes(src));
       document.body.appendChild(svg);
 
       try{
@@ -450,7 +491,7 @@ window.AMSTrack = {
               const instance=document.createElementNS(svg.namespaceURI,'svg');
               for(const key of ['x','y','width','height'])if(use.hasAttribute(key))instance.setAttribute(key,use.getAttribute(key));
               for(const key of ['viewBox','preserveAspectRatio'])if(target.hasAttribute(key))instance.setAttribute(key,target.getAttribute(key));
-              instance.innerHTML=target.innerHTML;group.appendChild(instance);
+              instance.replaceChildren(...amsSafeSvgNodes(target));group.appendChild(instance);
             }else{
               const instance=document.createElementNS(svg.namespaceURI,'g');
               instance.setAttribute('transform','translate('+(Number(use.getAttribute('x'))||0)+' '+(Number(use.getAttribute('y'))||0)+')');
@@ -998,7 +1039,7 @@ window.AMSTrack = {
     if(viewBox)host.setAttribute("viewBox",viewBox);
     const par=src.getAttribute("preserveAspectRatio");
     if(par)host.setAttribute("preserveAspectRatio",par);
-    host.innerHTML=src.innerHTML;
+    host.replaceChildren(...amsSafeSvgNodes(src));
 
     const paths=[...host.querySelectorAll("path")];
     let best=null,bestLen=0;

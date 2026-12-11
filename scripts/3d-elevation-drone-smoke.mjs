@@ -55,7 +55,7 @@ const geometryFn=new Function('track','finite','validPts', 'return function geom
 t.centerline=line;
 t.reference={source:'test track',lengthM:4000};
 t.elevationProfile=elevations;
-const world={T:{Vector3:class{constructor(x,y,z){this.x=x;this.y=y;this.z=z}}},view:{reliefScale:3}};
+const world={T:{Vector3:class{constructor(x,y,z){this.x=x;this.y=y;this.z=z}}},view:{reliefScale:3},src:()=>t};
 const geometryModel=geometryFn.call(world);
 assert.equal(geometryModel.hasElevation,true,'synthetic profile unexpectedly missing');
 const fixturePoint={...line[600],p:.5,q:.25};
@@ -79,7 +79,7 @@ const surfacePoint=new Function('track','finite','return function surfacePoint(f
 );
 const fit={points:[{p:0,x:line[600].x,y:line[600].y},{p:1,x:line[600].x,y:line[600].y}],
  sync:[{p:0,q:.25},{p:1,q:.75}]};
-const marker=surfacePoint.call({model:geometryModel},fit,.5,.085);
+const marker=surfacePoint.call({model:geometryModel,src:()=>t},fit,.5,.085);
 assert.ok(Math.abs(marker.y-(geometryModel.altAt(.5)+.085))<1e-7,
  'moving kart lost its q-based local road elevation');
 assert.ok(script.includes('marker.position.copy(ground)'),'kart not grounded on its road surface');

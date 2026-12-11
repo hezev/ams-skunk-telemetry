@@ -1,0 +1,24 @@
+/* R115 (web): copied from the desktop 7.0.9 (R110); also styles the web support links (.ams-support-nav a). */
+/* R110 — barra lateral mínima, só ícones (48 px). Os nomes continuam disponíveis para
+   leitores de ecrã (aria-label) e na ajuda contextual ao passar o rato ou focar. */
+body.ams-icon-navigation { --sidebar-w:48px; }
+body.ams-icon-navigation > .sidebar { width:48px!important;padding:6px 4px!important;background:var(--ams-bg-0)!important;border-right:1px solid var(--ams-line)!important;box-shadow:none!important;gap:0; }
+body.ams-icon-navigation > .main { margin-left:48px!important; }
+body.ams-icon-navigation .sidebar .brand { display:none!important; }
+body.ams-icon-navigation #mainNav { display:flex;flex-direction:column;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;gap:2px!important;scrollbar-width:thin;scrollbar-color:var(--ams-line-strong) transparent; }
+body.ams-icon-navigation :is(#desktopSupportNav,.ams-support-nav) { display:flex;flex-direction:column;flex-shrink:0;margin:6px 0 0!important;padding:6px 0 0!important;gap:2px;border-top:1px solid var(--ams-line)!important; }
+body.ams-icon-navigation :is(#mainNav,#desktopSupportNav,.ams-support-nav) .ams-icon-button { position:relative;display:flex;align-items:center;justify-content:center;width:40px;min-width:0;height:40px;min-height:40px;flex-shrink:0;margin:0 auto;padding:0!important;border:0!important;border-radius:var(--ams-radius-control)!important;background:transparent!important;box-shadow:none!important;color:var(--ams-text-2)!important;cursor:pointer;transition:background-color .12s,color .12s; }
+body.ams-icon-navigation :is(#mainNav,#desktopSupportNav,.ams-support-nav) .ams-icon-button:after { content:none!important; }
+body.ams-icon-navigation :is(#mainNav,#desktopSupportNav,.ams-support-nav) .ams-icon-button:hover { background:var(--ams-bg-2)!important;color:var(--ams-text)!important; }
+body.ams-icon-navigation :is(#mainNav,#desktopSupportNav,.ams-support-nav) .ams-icon-button.active { background:var(--ams-bg-2)!important;color:var(--ams-text)!important; }
+body.ams-icon-navigation :is(#mainNav,#desktopSupportNav,.ams-support-nav) .ams-icon-button.active:after { content:''!important;position:absolute;left:0;top:9px;bottom:9px;width:3px;border-radius:2px;background:var(--ams-brand);pointer-events:none; }
+body.ams-icon-navigation :is(#mainNav,#desktopSupportNav,.ams-support-nav) .ams-icon-button:focus-visible { outline:2px solid var(--ams-focus)!important;outline-offset:-2px; }
+/* Separador entre grupos: Em direto · Análise · Equipa; Definições fica em baixo. */
+body.ams-icon-navigation #mainNav button[data-ams-nav-group-start] { margin-top:11px; }
+body.ams-icon-navigation #mainNav button[data-ams-nav-group-start]:before { content:'';position:absolute;left:8px;right:8px;top:-7px;height:1px;background:var(--ams-line);pointer-events:none; }
+body.ams-icon-navigation #mainNav button[data-ams-nav-bottom] { margin-top:auto; }
+body.ams-icon-navigation .ams-nav-icon { display:block;width:20px;height:20px;flex-shrink:0;pointer-events:none; }
+body.ams-icon-navigation .ams-nav-name,
+body.ams-icon-navigation .sidebar-foot span:not(.status-dot) { position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0; }
+body.ams-icon-navigation .sidebar-foot { flex-shrink:0;min-height:24px;justify-content:center;padding:8px 0 4px!important;margin:0!important;border-top:0!important; }
+@media (prefers-reduced-motion:reduce){ body.ams-icon-navigation :is(#mainNav,#desktopSupportNav,.ams-support-nav) .ams-icon-button { transition:none; } }

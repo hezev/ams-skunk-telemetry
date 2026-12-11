@@ -6,7 +6,6 @@
   const card=(title,body,extra="")=>'<article class="ams-concept-card '+extra+'"><h3>'+title+'</h3>'+body+'</article>';
   const kpis=items=>'<div class="ams-kpis">'+items.map(x=>'<div><span>'+x[0]+'</span><strong class="'+(x[2]||'')+'">'+x[1]+'</strong></div>').join('')+'</div>';
   const note=t=>'<p class="ams-concept-note">'+t+'</p>';
-  const svgPlot='<div class="ams-plot"><svg viewBox="0 0 520 118" preserveAspectRatio="none" aria-label="Demonstração de visualização de telemetria"><path d="M0 85H520M0 55H520M0 25H520" fill="none" stroke="#2f3848" stroke-width="1"/><path d="M0 83L34 78L64 35L92 40L127 62L153 51L188 14L210 33L241 29L266 79L299 83L323 48L347 56L380 21L413 29L451 67L479 51L520 38" fill="none" stroke="#e94b5a" stroke-width="2.6"/><path d="M0 79L34 82L64 43L92 46L127 59L153 59L188 20L210 27L241 40L266 71L299 81L323 55L347 49L380 27L413 36L451 62L479 58L520 42" fill="none" stroke="#448fdf" stroke-width="2.3"/></svg></div>';
   const nav=$('#mainNav');
   if(!nav)return;
   const extra=[['strategy','Strategy'],['setup-lab','Setup Lab']];

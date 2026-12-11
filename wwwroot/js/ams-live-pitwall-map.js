@@ -56,7 +56,8 @@ function draw({map,status,count},rows){
  let countValid=0;
  for(const row of candidates){
    if(circuit&&row.circuit&&row.circuit!==circuit)continue;
-   const progress=window.AMSSupabase?.samplePosition?.(row.sample);
+   const car=String(row.pilot_id||'').includes(':car:'),num=v=>v===null||v===undefined||v===''?NaN:Number(v);
+   const progress=car?(Number.isFinite(num(row.sample.lapFraction))?num(row.sample.lapFraction):num(row.sample.trackPositionPct)/100):window.AMSSupabase?.samplePosition?.(row.sample);
    if(!Number.isFinite(progress))continue;
    const normalized=((progress%1)+1)%1;
    const at=normalized*points.length,i=Math.floor(at)%points.length,frac=at-Math.floor(at),a=points[i],b=points[(i+1)%points.length];

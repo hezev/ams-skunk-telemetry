@@ -1,7 +1,7 @@
 window.AMSRealtime = {
   tr(pt,en){return window.AMSi18n?.getLanguage?.()==="en"?en:pt;},
-  phase:0,
-  elapsed:1114,
+  liveDirty:true,
+  chartSig:"",
   mode:"offline",
   liveRows:[],
   polling:false,
@@ -37,7 +37,7 @@ window.AMSRealtime = {
     const trackPos=AMSSupabase.samplePosition(p);
     const bestLap=num("bestLap","best_lap","bestLapTime","best_lap_time");
     const lastLap=num("lastLap","last_lap","lastLapTime","last_lap_time");
-    const position=num("positionOverall","position","overallPosition","overall_position");
+    const position=num("positionOverall","overallPosition","overall_position");
     const classPosition=num("positionClass","classPosition","class_position");
 
     const lapText=v=>{
@@ -89,7 +89,7 @@ window.AMSRealtime = {
       d.classList.toggle("red",delta>0);
     }
 
-    window.AMSCharts?.pushLiveSample?.(p);
+    window.AMSCharts?.pushLiveSample?.(p);this.liveDirty=true;
 
     if(row?.circuit && document.getElementById("trackName")?.textContent!==row.circuit){
       this.set("trackName",row.circuit);
@@ -134,8 +134,8 @@ window.AMSRealtime = {
       const p=row.sample||{};
       return {
         row,p,
-        pos:Number(get(p,"positionOverall","position","overallPosition","overall_position")) || i+1,
-        cls:Number(get(p,"classPosition","class_position")) || null,
+        pos:Number(String(row.pilot_id).includes(":car:")?get(p,"position","positionOverall"):get(p,"positionOverall","overallPosition","overall_position")) || i+1,
+        cls:Number(get(p,"positionClass","classPosition","class_position")) || null,
         name:get(p,"driverName","driver_name","name") || (row.pilot_id===AMSAuth.user?.id?this.tr("Tu","You"):this.tr("Piloto AMS","AMS Driver")),
         number:get(p,"carNumber","car_number","number") || "",
         lap:get(p,"lap","lapNumber","lap_number") ?? "—",
@@ -166,6 +166,9 @@ window.AMSRealtime = {
       const e=document.getElementById(id);
       if(e)e.style.width="0%";
     }
+    for(const id of ["liveRaceTime","sessionTime","liveFlag","liveTrack","trackName","carName","simName"])this.set(id,"—");
+    this.set("liveBadgeText","OFFLINE");this.set("lapStateChip","SEM LIVE");this.set("trackChip","SEM DADOS LIVE");
+    if(window.AMSCharts)AMSCharts.liveSamples=[];this.liveDirty=true;
     const c=document.getElementById("connectionText");
     if(c)c.textContent=message;
   },
@@ -190,7 +193,7 @@ window.AMSRealtime = {
         const expanded=fresh.flatMap(row=>{
           const ownIndex=Number(row?.sample?.carIdx);
           const others=(Array.isArray(row.drivers)?row.drivers:[])
-            .filter(d=>d && Number.isFinite(Number(d.trackPositionPct)))
+            .filter(d=>d && (Number.isFinite(Number(d.lapFraction))||Number.isFinite(Number(d.trackPositionPct))))
             .filter(d=>!Number.isFinite(ownIndex)||Number(d.carIdx)!==ownIndex)
             .map(d=>({
               pilot_id:String(row.pilot_id)+":car:"+String(d.carIdx),
@@ -238,44 +241,6 @@ window.AMSRealtime = {
     }
   },
 
-  mockTick(){
-    this.phase+=.16;
-    this.elapsed+=.25;
-
-    const speed=Math.round(232+Math.sin(this.phase)*38);
-    const rpm=Math.round(7050+Math.sin(this.phase*1.27)*1150);
-    const gear=Math.max(2,Math.min(6,Math.round(speed/48)));
-    const delta=-.18+Math.sin(this.phase*.34)*.15;
-    const fuel=Math.max(0,31.8-this.phase*.012);
-    const throttle=Math.max(0,Math.min(100,Math.round(62+Math.sin(this.phase*.9)*38)));
-    const brake=Math.max(0,Math.round((Math.max(0,Math.sin(this.phase*.63-1.4))**5)*100));
-    const steer=Math.round(Math.sin(this.phase*.72)*18);
-    const latG=Math.sin(this.phase*.68)*1.65;
-    const longG=(throttle/100)*.8-(brake/100)*1.8;
-
-    this.set("speed",speed); this.set("rpm",rpm); this.set("gear",gear);
-    this.set("delta",(delta>=0?"+":"")+delta.toFixed(3));
-    this.set("fuel",fuel.toFixed(1)+" L"); this.set("fuelLaps",(fuel/2.37).toFixed(1));
-    this.set("throttlePct",throttle+"%"); this.set("brakePct",brake+"%");
-    this.set("steerDeg",(steer>=0?"+":"")+steer+"°");
-    this.set("latG",(latG>=0?"+":"")+latG.toFixed(2));
-    this.set("longG",(longG>=0?"+":"")+longG.toFixed(2));
-    this.set("tireFL",Math.round(86+Math.sin(this.phase*.18)*3)+"°");
-    this.set("tireFR",Math.round(88+Math.sin(this.phase*.21)*3)+"°");
-    this.set("tireRL",Math.round(82+Math.sin(this.phase*.17)*2)+"°");
-    this.set("tireRR",Math.round(84+Math.sin(this.phase*.19)*2)+"°");
-
-    const fmt=t=>{const h=Math.floor(t/3600),m=Math.floor((t%3600)/60),s=Math.floor(t%60);return [h,m,s].map(x=>String(x).padStart(2,"0")).join(":")};
-    this.set("sessionTime",fmt(this.elapsed)); this.set("liveRaceTime",fmt(this.elapsed).slice(3));
-
-    const d=document.getElementById("delta");
-    if(d){d.classList.toggle("green",delta<=0);d.classList.toggle("red",delta>0)}
-    const throttleBar=document.getElementById("throttleBar"); if(throttleBar) throttleBar.style.width=throttle+"%";
-    const brakeBar=document.getElementById("brakeBar"); if(brakeBar) brakeBar.style.width=brake+"%";
-    const steerBar=document.getElementById("steerBar"); if(steerBar) steerBar.style.width=(50+steer*2)+"%";
-    AMSTrack.tick();
-  },
-
   start(){
     setInterval(()=>{
       const now=Date.now();
@@ -284,7 +249,8 @@ window.AMSRealtime = {
         this.pollCloud();
       }
 
-      if(Math.round(this.phase*10)%4===0) AMSCharts.drawAll(this.phase);
+      const sig=[...document.querySelectorAll("canvas.trace,#dashboardChart")].map(c=>c.clientWidth+"x"+c.clientHeight).join(",");
+      if(this.liveDirty||sig!==this.chartSig){this.liveDirty=false;this.chartSig=sig;AMSCharts.drawAll();}
     },250);
   }
 };

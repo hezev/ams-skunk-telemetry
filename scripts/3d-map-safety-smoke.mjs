@@ -21,10 +21,10 @@ assert.match(three,/overlay\.hidden=true/);
 assert.match(css,/ams-map3d-overlay\[hidden\]\{display:none!important\}/);
 assert.match(css,/compareFocusStage\.ams-map3d-active/);
 // Re-use the original validated map geometry and trajectory fitting.
-assert.match(three,/track\.centerline/);
-assert.match(three,/track\.trajectoryCompare/);
-assert.match(three,/track\.focusedCompare/);
-assert.match(three,/track\.trajectoryPoint/);
+assert.match(three,/src\(\)\.centerline/);
+assert.match(three,/src\(\)\.trajectoryCompare/);
+assert.match(three,/src\(\)\.focusedCompare/);
+assert.match(three,/src\(\)\.trajectoryPoint/);
 assert.match(app,/ams-3d-telemetry-data/);
 assert.match(app,/ams-compare-data/);
 // Without an elevation channel, map remains visually planar: y is a renderer-only constant.

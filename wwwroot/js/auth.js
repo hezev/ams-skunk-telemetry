@@ -12,21 +12,33 @@ window.AMSAuth = {
   cookieName:"ams_login_hint",
   refreshTimer:null,
 
+  // R115: the email hint stays in this browser (localStorage); it is no longer a cookie sent to the
+  // server with every request. Any cookie left by older versions is removed.
   setLoginCookie(){
     const email=this.user?.email||this.session?.user?.email||"";
+    document.cookie=this.cookieName+"=; Max-Age=0; Path=/; SameSite=Lax";
     if(!email)return;
-    const secure=location.protocol==="https:"?"; Secure":"";
-    document.cookie=this.cookieName+"="+encodeURIComponent(email)+"; Max-Age=31536000; Path=/; SameSite=Lax"+secure;
+    try{localStorage.setItem(this.cookieName,email);}catch{}
   },
 
   clearLoginCookie(){
     document.cookie=this.cookieName+"=; Max-Age=0; Path=/; SameSite=Lax";
+    try{localStorage.removeItem(this.cookieName);}catch{}
   },
 
   loginHint(){
-    const prefix=this.cookieName+"=";
-    const item=document.cookie.split(";").map(x=>x.trim()).find(x=>x.startsWith(prefix));
-    return item?decodeURIComponent(item.slice(prefix.length)):"";
+    try{return localStorage.getItem(this.cookieName)||"";}catch{return "";}
+  },
+
+  // R115: Supabase messages are mapped to generic text, so the page never reveals whether an
+  // email already has an account.
+  authError(res,data,kind){
+    if(res.status===429)return new Error(this.tr("Demasiadas tentativas. Aguarda um pouco e tenta de novo.","Too many attempts. Wait a moment and try again."));
+    if(kind==="signup")return new Error(this.tr("Não foi possível criar a conta. Confirma o email e usa uma palavra-passe com pelo menos 8 caracteres.","Unable to create the account. Check the email and use a password with at least 8 characters."));
+    if(kind==="login")return new Error(this.tr("Email ou palavra-passe incorretos, ou email ainda por confirmar.","Wrong email or password, or email not confirmed yet."));
+    const error=new Error(this.tr("Sessão expirada. Inicia sessão outra vez.","Session expired. Sign in again."));
+    error.authRejected=res.status===400||res.status===401||res.status===403;
+    return error;
   },
 
   save(session){
@@ -53,8 +65,8 @@ window.AMSAuth = {
       headers:this.headers(),
       body:JSON.stringify({email,password})
     });
-    const data=await res.json();
-    if(!res.ok) throw new Error(data.msg||data.error_description||data.message||this.tr("Falha ao criar conta.","Unable to create account."));
+    const data=await res.json().catch(()=>({}));
+    if(!res.ok) throw this.authError(res,data,"signup");
     if(data.access_token){
       data.expires_at=Math.floor(Date.now()/1000)+(data.expires_in||3600);
       this.user=data.user||null;
@@ -69,8 +81,8 @@ window.AMSAuth = {
     const res=await fetch(AMS_CONFIG.supabaseUrl+"/auth/v1/token?grant_type=password",{
       method:"POST",headers:this.headers(),body:JSON.stringify({email,password})
     });
-    const data=await res.json();
-    if(!res.ok) throw new Error(data.msg||data.error_description||data.message||this.tr("Falha no login.","Sign-in failed."));
+    const data=await res.json().catch(()=>({}));
+    if(!res.ok) throw this.authError(res,data,"login");
     data.expires_at=Math.floor(Date.now()/1000)+(data.expires_in||3600);
     this.user=data.user||null;
     this.save(data);
@@ -86,13 +98,26 @@ window.AMSAuth = {
     this.refreshTask=this.refreshOnce(expected).finally(()=>{this.refreshTask=null;});
     return this.refreshTask;
   },
+  // R115: tabs share one localStorage session. If another tab already rotated the refresh token,
+  // adopt its fresh session instead of reusing the old token (which Supabase rejects as already used).
+  adoptStoredSession(){
+    try{
+      const s=JSON.parse(localStorage.getItem("ams_auth_session")||"null");
+      if(s?.access_token&&s.refresh_token&&s.refresh_token!==this.session?.refresh_token&&
+         s.user?.id&&s.user.id===(this.session?.user?.id||this.user?.id)&&(!s.expires_at||s.expires_at>Date.now()/1000+60)){
+        this.session=s;this.user=s.user||this.user;return true;
+      }
+    }catch{}
+    return false;
+  },
   async refreshOnce(expected){
+    if(this.adoptStoredSession())return this.session;
     if(!this.session?.refresh_token) throw new Error(this.tr("Sessão expirada.","Session expired."));
     const res=await fetch(AMS_CONFIG.supabaseUrl+"/auth/v1/token?grant_type=refresh_token",{
       method:"POST",headers:this.headers(),body:JSON.stringify({refresh_token:this.session.refresh_token})
     });
-    const data=await res.json();
-    if(!res.ok) throw new Error(data.msg||data.error_description||data.message||this.tr("Sessão expirada.","Session expired."));
+    const data=await res.json().catch(()=>({}));
+    if(!res.ok) throw this.authError(res,data,"refresh");
     data.expires_at=Math.floor(Date.now()/1000)+(data.expires_in||3600);
     if(this.session?.refresh_token!==expected)throw new Error('Sessão alterada durante renovação.');
     this.user=data.user||this.user;
@@ -104,7 +129,8 @@ window.AMSAuth = {
   async token(){
     if(!this.session?.access_token) return null;
     if(this.session.expires_at && this.session.expires_at<Date.now()/1000+60){
-      try{ await this.refresh(); }catch{ return null; }
+      // R115: a rejected refresh token ends the session; a network error keeps it for a retry.
+      try{ await this.refresh(); }catch(error){ if(error?.authRejected){ if(this.adoptStoredSession())return this.session.access_token; this.logout(); } return null; }
     }
     return this.session?.access_token||null;
   },
@@ -133,7 +159,8 @@ window.AMSAuth = {
   logout(notify=true){
     const token=this.session?.access_token;
     if(token){
-      fetch(AMS_CONFIG.supabaseUrl+"/auth/v1/logout",{
+      // R115: scope=local ends only this browser's session, not the desktop or Android apps.
+      fetch(AMS_CONFIG.supabaseUrl+"/auth/v1/logout?scope=local",{
         method:"POST",
         headers:this.headers(token)
       }).catch(()=>{});

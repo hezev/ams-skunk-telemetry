@@ -55,7 +55,7 @@ chooser.addEventListener("change",()=>show(Number(chooser.value)));
 document.addEventListener("ams-compare-data",e=>{
  dataset=[];chooser.replaceChildren();chart.replaceChildren();
  const waiting=document.createElement("option");waiting.value="";waiting.textContent="Sem curvas disponíveis";chooser.append(waiting);
- const {lapA,lapB,circuit}=e.detail||{},track=window.AMSTrack,analysis=window.AMSAnalysis;
+ const {lapA,lapB,circuit}=e.detail||{},track=e.detail?.track||window.AMSTrack,analysis=window.AMSAnalysis;
  if(!lapA?.samples?.length||!lapB?.samples?.length||!analysis?.segmentStats){status.textContent="Dados de comparação insuficientes.";return;}
  const corners=track?.detectCorners?.()||[];
  if(!corners.length){status.textContent="Sem curvas identificáveis nesta configuração do circuito.";return;}

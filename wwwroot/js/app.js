@@ -2,7 +2,9 @@
   const q=s=>document.querySelector(s), qa=s=>[...document.querySelectorAll(s)];
   const state={compareBest:null,compareOwnBests:[],laps:[],pilots:[],selectedId:null,selectedDetail:null,cache:new Map(),isCoach:false,analysisLap:null,analysisRef:null,analysisResult:null,miniCount:20,compareTimer:null,compareProgress:0,compareReplayTime:0,compareSpeed:1,compareDetailA:null,compareDetailB:null,compareLapA:null,compareLapB:null,engineerReport:null};
 
-  let accessRevision=0,selectionRevision=0;
+  let accessRevision=0,selectionRevision=0,compareRevision=0;
+  const compareTrack=()=>window.AMSCompareTrack||(window.AMSCompareTrack=AMSTrack.createContext('compare'));
+  const tl=(pt,en)=>window.AMSi18n?.getLanguage?.()==="en"?en:pt,locale=()=>tl("pt-PT","en-GB");
   const escapeText=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
   async function coachFlag(token){
@@ -80,7 +82,7 @@
     if(!state.laps.length){body.innerHTML='<tr><td colspan="7" class="empty-cloud">Nenhuma volta encontrada.</td></tr>';return;}
     for(const l of state.laps){
       const tr=document.createElement("tr"); tr.dataset.lapId=l.id; tr.className="cloud-lap-row"+(l.id===state.selectedId?" focus-row":"");
-      tr.innerHTML=`<td><strong>${l.lap_number??"—"}</strong><small class="team-lap-owner">${escapeText(pilotName(l.pilot_id))}</small></td><td><strong>${fmtLap(l.lap_time_ms)}</strong></td><td>${escapeText(l.circuit||"—")}</td><td>${escapeText(l.car||"—")}</td><td><small>${escapeText(l.session_id||"—")}</small></td><td>${l.completed_at?new Date(l.completed_at).toLocaleString("pt-PT"):"—"}</td><td>${l.verified?"VERIFIED":"RECORDED"}</td>`;
+      tr.innerHTML=`<td><strong>${l.lap_number??"—"}</strong><small class="team-lap-owner">${escapeText(pilotName(l.pilot_id))}</small></td><td><strong>${fmtLap(l.lap_time_ms)}</strong></td><td>${escapeText(l.circuit||"—")}</td><td>${escapeText(l.car||"—")}</td><td><small>${escapeText(l.session_id||"—")}</small></td><td>${l.completed_at?new Date(l.completed_at).toLocaleString(locale()):"—"}</td><td>${l.verified?"VERIFIED":"RECORDED"}</td>`;
       tr.addEventListener("click",()=>selectLap(l.id,true));
       body.appendChild(tr);
     }
@@ -92,12 +94,13 @@
     if(!sessions.length){body.innerHTML='<tr><td colspan="7" class="empty-cloud">Sem sessões gravadas.</td></tr>';return;}
     for(const s of sessions){
       const tr=document.createElement("tr");
-      tr.innerHTML=`<td>${s.last?s.last.toLocaleDateString("pt-PT"):"—"}</td><td>${escapeText(s.sim||"—")}</td><td>${escapeText(s.track||"—")}</td><td>${escapeText(s.car||"—")}</td><td>${s.laps.length}</td><td><strong>${fmtLap(s.best)}</strong></td><td><span class="status done">Complete</span></td>`;
-      tr.addEventListener("click",()=>{const best=[...s.laps].sort((a,b)=>a.lap_time_ms-b.lap_time_ms)[0]; if(best)selectLap(best.id,true);});
+      tr.innerHTML=`<td>${s.last?s.last.toLocaleDateString(locale()):"—"}</td><td>${escapeText(s.sim||"—")}</td><td>${escapeText(s.track||"—")}</td><td>${escapeText(s.car||"—")}</td><td>${s.laps.length}</td><td><strong>${fmtLap(s.best)}</strong></td><td><span class="status done">Complete</span></td>`;
+      tr.addEventListener("click",()=>{const best=s.laps.filter(l=>Number(l.lap_time_ms)>0).sort((a,b)=>a.lap_time_ms-b.lap_time_ms)[0]; if(best)selectLap(best.id,true);});
       body.appendChild(tr);
     }
   }
 
+  let recordsBound=false,recordsFilter=()=>{};
   function renderRecords(){
     const board=state.publicBoard||{records:[],progression:[],career:[]};
     const body=q("#recordsBody"),progression=q("#progressionBody"),career=q("#careerBody");
@@ -121,7 +124,7 @@
       const filtered=records.filter(r=>(!simulator||r.simulator===simulator)&&(!needle||[r.circuit,r.car,r.pilot_name,r.simulator].some(v=>String(v||"").toLocaleLowerCase("pt-PT").includes(needle))));
       body.replaceChildren();
       for(const r of filtered){const tr=document.createElement("tr");cell(tr,r.circuit||"—");cell(tr,r.car||"—");cell(tr,r.simulator||"—");cell(tr,fmtLap(r.lap_time_ms),true);cell(tr,r.pilot_name||"Piloto AMS");body.append(tr);}
-      if(!filtered.length)empty(body,5,records.length?"Nenhum recorde corresponde ao filtro.":"Ainda não existem recordes globais.");
+      if(!filtered.length)empty(body,5,records.length?"Nenhum recorde corresponde ao filtro.":"Ainda não existem recordes visíveis para ti.");
     };
     showRecords();
     const ranking=(target,rows,mode)=>{
@@ -136,9 +139,9 @@
     };
     ranking(progression,Array.isArray(board.progression)?board.progression:[],"progress");
     ranking(career,Array.isArray(board.career)?board.career:[],"career");
-    q("#recordSearch")?.addEventListener("input",showRecords);
-    sims?.addEventListener("change",showRecords);
-    setText("recordsStatus",records.length+" recordes por pista e carro · resultados globais para pilotos autenticados");
+    recordsFilter=showRecords;
+    if(!recordsBound){recordsBound=true;q("#recordSearch")?.addEventListener("input",()=>recordsFilter());sims?.addEventListener("change",()=>recordsFilter());}
+    setText("recordsStatus",tl(`${records.length} recordes por pista e carro · tu, a tua equipa e voltas partilhadas`,`${records.length} records by track and car · you, your team and shared laps`));
   }
 
   async function loadPublicRecords(token){
@@ -150,15 +153,15 @@
       renderRecords();
     }catch(err){
       console.warn("AMS global records:",err);
-      setText("recordsStatus","Não foi possível obter a classificação global. Verifica a ligação ao Supabase.");
+      setText("recordsStatus",tl("Não foi possível obter os recordes. Verifica a ligação.","Could not load records. Check your connection."));
     }
   }
 
   function renderDriver(){
     const own=state.laps.filter(l=>l.pilot_id===AMSAuth.user?.id);
-    const sessions=groupSessions(own).length;
+    const sessions=groupSessions(own).length,timed=own.filter(l=>Number(l.lap_time_ms)>0);
     const tracks=new Set(own.map(l=>l.circuit).filter(Boolean)).size;
-    const ordered=[...own].sort((a,b)=>new Date(a.completed_at)-new Date(b.completed_at));
+    const ordered=timed.sort((a,b)=>new Date(a.completed_at)-new Date(b.completed_at));
     const best=new Map(); let improvements=0;
     for(const l of ordered){
       const k=[l.simulator,l.circuit,l.car].join("|"), t=Number(l.lap_time_ms);
@@ -168,21 +171,21 @@
     setText("driverSessions",sessions); setText("driverLaps",own.length); setText("driverTracks",tracks); setText("driverPBs",improvements);
   }
 
-  function fillReferenceSelector(){
-    const e=q("#telemetryReferenceSelect");if(!e)return;
+  function fillReferenceSelector(keep=false){
+    const e=q("#telemetryReferenceSelect");if(!e)return;const prior=e.value;
     const current=state.laps.find(l=>l.id===state.selectedId)||state.selectedDetail;
     const compatible=state.laps
-      .filter(l=>current&&l.id!==state.selectedId&&l.simulator===current.simulator&&l.circuit===current.circuit&&l.car===current.car)
+      .filter(l=>current&&l.id!==state.selectedId&&Number(l.lap_time_ms)>0&&l.simulator===current.simulator&&l.circuit===current.circuit&&l.car===current.car)
       .sort((a,b)=>Number(a.lap_time_ms)-Number(b.lap_time_ms));
     e.innerHTML='<option value="">Sem referência</option>'+compatible.map(l=>`<option value="${escapeText(l.id)}">#${l.lap_number??"—"} · ${fmtLap(l.lap_time_ms)} · ${escapeText(pilotName(l.pilot_id))}</option>`).join("");
-    if(compatible.length)e.value=compatible[0].id;
+    if(keep&&prior&&compatible.some(l=>String(l.id)===prior))e.value=prior;else if(compatible.length)e.value=compatible[0].id;
   }
 
   function fillEngineerSessionSelector(){
     const e=q("#engineerSessionSelect");if(!e)return;
     const sessions=groupSessions(state.laps);
     const current=e.value;
-    e.innerHTML=sessions.map(s=>`<option value="${escapeText(s.id)}">${s.last?s.last.toLocaleDateString("pt-PT"):"—"} · ${escapeText(s.track||"—")} · ${escapeText(s.car||"—")} · ${s.laps.length} laps · ${escapeText(pilotName(s.pilot_id))}</option>`).join("");
+    e.innerHTML=sessions.map(s=>`<option value="${escapeText(s.id)}">${s.last?s.last.toLocaleDateString(locale()):"—"} · ${escapeText(s.track||"—")} · ${escapeText(s.car||"—")} · ${s.laps.length} laps · ${escapeText(pilotName(s.pilot_id))}</option>`).join("");
     if(current&&sessions.some(s=>String(s.id)===String(current)))e.value=current;
     else if(sessions[0])e.value=sessions[0].id;
     window.AMSEngineerReplay?.setLaps(sessions.find(s=>String(s.id)===String(e.value))?.laps||[]);
@@ -200,7 +203,7 @@
     if(a){a.innerHTML=own.map(l=>`<option value="${escapeText(l.id)}">#${l.lap_number??"—"} · ${fmtLap(l.lap_time_ms)} · ${escapeText(l.circuit||"")} · ${escapeText(l.car||"")} · ${escapeText(pilotName(l.pilot_id))}</option>`).join("");if(priorA&&own.some(l=>String(l.id)===priorA))a.value=priorA;else if(own[0])a.value=own[0].id;}
     if(b)b.innerHTML='<option value="">A carregar melhor volta disponível…</option>';
     void refreshCommunityReference(priorB);
-    fillReferenceSelector();
+    fillReferenceSelector(true);
     fillEngineerSessionSelector();
   }
 
@@ -239,7 +242,7 @@
       if(revision!==accessRevision)return;
       const first=results?.find(l=>Number(l.lap_time_ms)>0);
       state.compareBest=first||null;
-      const cloudOption=first?`<option value="best:${first.id}">${fmtLap(first.lap_time_ms)} · ${first.shared?"Community":"Melhor cloud"} · ${own.circuit}</option>`:"";
+      const cloudOption=first?`<option value="best:${escapeText(first.id)}">${fmtLap(first.lap_time_ms)} · ${first.shared?"Community":"Melhor cloud"} · ${escapeText(own.circuit)}</option>`:"";
       b.innerHTML=[...localOptions,cloudOption].filter(Boolean).join("")||'<option value="">Sem outra volta compatível</option>';
       if(preferred&&[...b.options].some(o=>o.value===preferred))b.value=preferred;
     }catch(err){
@@ -256,9 +259,10 @@
     if(state.cache.has(id))return state.cache.get(id);
     if(String(id).startsWith("best:")){
       const token=await AMSAuth.token();if(!token)return null;
-      const rows=await AMSSupabase.request("/rest/v1/ams_best_laps?"+new URLSearchParams({select:"id,pilot_id,simulator,circuit,car,lap_time_ms,completed_at,telemetry",id:"eq."+String(id).slice(5),limit:"1"}),{token});
+      const rows=await AMSSupabase.request("/rest/v1/ams_best_laps?"+new URLSearchParams({select:"*",id:"eq."+String(id).slice(5),limit:"1"}),{token});
       if(revision!==accessRevision)return null;
-      const best=rows?.[0]||null;
+      const best=await AMSSupabase.hydrateLap(rows?.[0]||null,token);
+      if(revision!==accessRevision)return null;
       if(best?.pilot_id===AMSAuth.user?.id)state.cache.set(id,best);
       return best;
     }
@@ -266,7 +270,7 @@
     let d=null;
     if(state.isCoach){
       const rows=await AMSSupabase.request("/rest/v1/rpc/ams_coach_lap_detail",{token,method:"POST",body:{target_id:id}});
-      d=rows?.[0]||null;
+      d=await AMSSupabase.hydrateLap(rows?.[0]||null,token);
     }else{
       d=await AMSSupabase.getLapTelemetry(token,id);
     }
@@ -319,7 +323,7 @@
     }catch(err){
       if(!stillSelected())return;
       console.warn("AMS engineer:",err);
-      const report={ok:false,reason:"Erro na análise: "+String(err.message||err)};
+      const report={ok:false,reason:tl("Erro na análise: ","Analysis error: ")+String(err.message||err)};
       state.engineerReport=null;
       AMSEngineer.render(report);
       document.dispatchEvent(new CustomEvent("ams-setup-engineer-evidence",{detail:{sessionId:String(session.id),report}}));
@@ -331,8 +335,9 @@
   function updateWorkspace(){
     const d=state.selectedDetail, samples=d?.telemetry||[];
     setText("workspaceTrack",d?`${d.circuit} · ${d.car}`:"Sem volta selecionada");
-    setText("workspaceTiming",d?`Volta #${d.lap_number??"—"} · ${fmtLap(d.lap_time_ms)}`:"Sem volta selecionada");
-    setText("workspaceTelemetry",d?`${samples.length.toLocaleString("pt-PT")} amostras · ${samples.length?Object.keys(samples[0]).length:0} canais`:"Sem volta selecionada");
+    setText("workspaceTiming",d?tl(`Volta #${d.lap_number??"—"} · ${fmtLap(d.lap_time_ms)}`,`Lap #${d.lap_number??"—"} · ${fmtLap(d.lap_time_ms)}`):"Sem volta selecionada");
+    const n=samples.length.toLocaleString(locale()),c=samples.length?Object.keys(samples[0]).length:0;
+    setText("workspaceTelemetry",d?tl(`${n} amostras · ${c} canais`,`${n} samples · ${c} channels`):"Sem volta selecionada");
   }
 
   function maxFinite(samples,key,absolute=false){
@@ -349,7 +354,7 @@
     const maxSpeed=maxFinite(s,"speed");
     setText("telemetryMaxSpeed",maxSpeed===null?"—":maxSpeed.toFixed(1)+" km/h");
     const maxRpm=maxFinite(s,"rpm");
-    setText("telemetryMaxRpm",maxRpm===null?"—":Math.round(maxRpm).toLocaleString("pt-PT"));
+    setText("telemetryMaxRpm",maxRpm===null?"—":Math.round(maxRpm).toLocaleString(locale()));
     setText("telemetryFuelUsed",Number.isFinite(fuelUsed)&&fuelUsed>=0?fuelUsed.toFixed(2)+" L":"—");
     const lat=maxFinite(s,"gLat",true),lng=maxFinite(s,"gLong",true);
     setText("telemetryPeakLatG",lat===null?"—":lat.toFixed(2)+" g");
@@ -505,7 +510,7 @@
     const d=await detail(id); if(!d||revision!==accessRevision||selection!==selectionRevision)return;
     if(revision!==accessRevision)return;
     state.selectedId=id; state.selectedDetail=d; renderLaps();
-    setText("telemetryStatus",`${(d.telemetry||[]).length} amostras`);
+    setText("telemetryStatus",tl(`${(d.telemetry||[]).length} amostras`,`${(d.telemetry||[]).length} samples`));
     const sel=q("#telemetryLapSelect"); if(sel)sel.value=id;
     fillReferenceSelector();
     await AMSTrack.load(d.circuit||"","",d.telemetry||[]);
@@ -551,7 +556,7 @@
     state.compareProgress=p;
     const t=AMSAnalysis.timeAt(state.compareLapA,p);
     if(Number.isFinite(t))state.compareReplayTime=t;
-    AMSTrack.setFocusedComparePosition(p);
+    compareTrack().setFocusedComparePosition(p);
     AMSCharts.setCompareExternalCursors(null,null);
 
     const duration=compareDuration();
@@ -566,7 +571,7 @@
     const t=Math.max(0,Math.min(duration,Number(timeSec)||0));
     state.compareReplayTime=t;
 
-    const result=AMSTrack.setFocusedCompareReplayTime(t);
+    const result=compareTrack().setFocusedCompareReplayTime(t);
     if(result){
       state.compareProgress=result.pA;
       AMSCharts.setCompareExternalCursors(result.pA,result.pRef);
@@ -620,13 +625,14 @@
   }
 
   async function compare(){
-    const revision=accessRevision;
+    const revision=accessRevision,run=++compareRevision,stale=()=>revision!==accessRevision||run!==compareRevision;
     stopCompareReplay();
     const chosen=state.compareOwnBests.find(l=>`best:${l.id}`===String(q("#compareLapA")?.value))||state.laps.find(l=>String(l.id)===String(q("#compareLapA")?.value));
     if(!chosen)return;
     await refreshCommunityReference(q("#compareLapB")?.value||null);
+    if(stale())return;
     const aId=q("#compareLapA")?.value,bId=q("#compareLapB")?.value;
-    const [a,b]=await Promise.all([detail(aId),detail(bId)]); if(!a||!b||revision!==accessRevision)return;
+    const [a,b]=await Promise.all([detail(aId),detail(bId)]); if(!a||!b||stale())return;
 
     state.compareDetailA=a;state.compareDetailB=b;
     setText("compareTimeA",fmtLap(a.lap_time_ms)); setText("compareTimeB",fmtLap(b.lap_time_ms));
@@ -643,8 +649,9 @@
       return;
     }
 
-    await AMSTrack.load(a.circuit||"","",a.telemetry||[]);
-    if(revision!==accessRevision)return;
+    const track=compareTrack();
+    await track.load(a.circuit||"","",a.telemetry||[]);
+    if(stale())return;
     state.compareLapA=AMSAnalysis.prepareLap(a);
     state.compareLapB=AMSAnalysis.prepareLap(b);
     state.compareProgress=0;
@@ -652,11 +659,11 @@
 
     AMSCharts.setZoom(0,1);
     AMSCharts.setCompare(state.compareLapA.samples,state.compareLapB.samples);
-    AMSTrack.renderFocusedCompare(state.compareLapA,state.compareLapB);
+    track.renderFocusedCompare(state.compareLapA,state.compareLapB);
     setCompareReplayTime(0);
     document.dispatchEvent(new CustomEvent("ams-compare-data",{
       detail:{lapA:state.compareLapA,lapB:state.compareLapB,
-        circuit:a.circuit||"",car:a.car||""}
+        circuit:a.circuit||"",car:a.car||"",track}
     }));
   }
 
@@ -692,7 +699,7 @@
     }catch(err){
       if(!current())return;
       console.warn("AMS portal data:",err); setText("connectionText","SUPABASE ERROR");
-      const body=q("#lapsBody");if(body)body.innerHTML='<tr><td colspan="7" class="error-cloud">Erro: '+escapeText(err.message||err)+'</td></tr>';
+      const body=q("#lapsBody");if(body)body.innerHTML='<tr><td colspan="7" class="error-cloud">'+tl("Erro: ","Error: ")+escapeText(err.message||err)+'</td></tr>';
     }
   }
 
@@ -725,7 +732,7 @@
   window.AMSWebSync={refresh:pollCloudLaps};
   async function refreshAllLapViews(detail={},cloudRows=null){
     const owner=AMSAuth.user?.id,revision=accessRevision;
-    const previousId=state.selectedId;
+    const previousId=state.selectedId,previousRow=lapSignature(state.laps.filter(l=>l.id===previousId)),previousRef=q("#telemetryReferenceSelect")?.value||"";
     const token=AMSAuth.user?.id?await AMSAuth.token():null;
     if(owner!==AMSAuth.user?.id||revision!==accessRevision)return;
     if(AMSAuth.user?.id&&token){
@@ -747,13 +754,15 @@
     if(owner!==AMSAuth.user?.id||revision!==accessRevision)return;
     const changed=detail.lapId?state.laps.find(l=>l.local_lap_id===detail.lapId||l.id==="local:"+detail.lapId):null;
     const selected=changed||state.laps.find(l=>l.id===previousId)||state.laps[0];
-    if(selected)await selectLap(selected.id);
+    if(selected&&(selected.id!==previousId||!state.selectedDetail||lapSignature([selected])!==previousRow))await selectLap(selected.id);
+    else if(selected&&(q("#telemetryReferenceSelect")?.value||"")!==previousRef)await refreshEngineeringAnalysis();
     document.dispatchEvent(new CustomEvent("ams-interface-laps-refreshed",{detail:{phase:detail.phase||"local",lapId:detail.lapId||null,count:state.laps.length,selectedId:selected?.id||null}}));
   }
   document.addEventListener("ams-laps-changed",e=>{
     const detail=e.detail||{};
     lapRefreshQueue=lapRefreshQueue.catch(()=>{}).then(()=>refreshAllLapViews(detail)).catch(err=>console.warn("AMS complete interface refresh:",err));
   });
+  document.addEventListener("ams:languagechange",()=>{renderLaps();renderSessions();updateWorkspace();if(state.publicBoard)renderRecords();if(state.selectedDetail)setText("telemetryStatus",tl(`${(state.selectedDetail.telemetry||[]).length} amostras`,`${(state.selectedDetail.telemetry||[]).length} samples`));});
   q("#engineerAnalyzeBtn")?.addEventListener("click",analyzeEngineerSession);
   q("#engineerSessionSelect")?.addEventListener("change",()=>{
     engineerAnalysisRevision++;
@@ -774,7 +783,7 @@
   q("#compareReplayToggle")?.addEventListener("click",startCompareReplay);
   q("#compareReplaySeek")?.addEventListener("input",e=>seekCompare(e.target.value));
   q("#compareReplaySpeed")?.addEventListener("change",e=>{state.compareSpeed=Math.max(.25,Number(e.target.value)||1);});
-  q("#compareFocusZoom")?.addEventListener("change",e=>AMSTrack.setFocusedCompareZoom(e.target.value));
+  q("#compareFocusZoom")?.addEventListener("change",e=>compareTrack().setFocusedCompareZoom(e.target.value));
   q("#exportCsvBtn")?.addEventListener("click",exportTelemetryCsv);
   document.addEventListener("ams-trajectory-seek",e=>{
     const p=Math.max(0,Math.min(1,Number(e.detail?.progress)||0));
@@ -791,8 +800,9 @@
 
   window.addEventListener("resize",()=>{AMSCharts.drawAll();AMSTrack.setPosition(AMSTrack.progress);});
   function clearHistoricalAccess(){
-    accessRevision++;selectionRevision++;engineerAnalysisRevision++;
-    stopCompareReplay();window.AMSEngineerReplay?.setLaps([]);
+    accessRevision++;selectionRevision++;engineerAnalysisRevision++;compareRevision++;
+    if(window.AMSCharts)AMSCharts.liveSamples=[];
+    stopCompareReplay();window.AMSEngineerReplay?.setLaps([]);if(window.AMSCompareTrack)AMSCompareTrack.focusedCompare=null;if(window.AMSTrack)AMSTrack.trajectoryCompare=null;
     state.laps=[];state.pilots=[];state.cache.clear();state.selectedId=null;state.selectedDetail=null;
     state.analysisLap=null;state.analysisRef=null;state.analysisResult=null;state.engineerReport=null;
     state.compareLapA=null;state.compareLapB=null;state.compareDetailA=null;state.compareDetailB=null;state.compareBest=null;state.compareOwnBests=[];

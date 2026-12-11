@@ -1,0 +1,4 @@
+/* R115 · ajustes só do portal web, carregados depois das camadas visuais portadas da app (R111/R112). */
+/* A faixa da sessão ocupa o espaço livre da barra de topo; cada item encolhe com reticências em vez de ficar cortado a 25%. */
+header.topbar .session-strip{flex:1 1 auto!important;min-width:0}
+header.topbar .session-strip>*:nth-child(n){max-width:none!important;flex:0 1 auto;min-width:0}

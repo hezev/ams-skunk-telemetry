@@ -263,7 +263,9 @@
         [...group.children].filter(el=>el.classList.contains("ams-layout-module")).forEach(el=>{
           const row=document.createElement("label");
           row.className="layout-panel-row";
-          row.innerHTML='<input type="checkbox" '+(!el.classList.contains("ams-layout-hidden")?"checked":"")+'><span>'+this.moduleName(el)+'</span><b>'+(el.dataset.layoutSize==="full"?"FULL":(el.dataset.layoutSize||"1")+"×")+'</b>';
+          row.innerHTML='<input type="checkbox" '+(!el.classList.contains("ams-layout-hidden")?"checked":"")+'><span></span><b></b>';
+          // R115: module names come from page text and are set as text, never as HTML.
+          row.querySelector("span").textContent=this.moduleName(el);row.querySelector("b").textContent=el.dataset.layoutSize==="full"?"FULL":(el.dataset.layoutSize||"1")+"×";
           row.querySelector("input").addEventListener("change",e=>{
             el.classList.toggle("ams-layout-hidden",!e.target.checked);
             this.saveCurrent();
