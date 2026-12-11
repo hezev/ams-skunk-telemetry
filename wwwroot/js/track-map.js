@@ -53,6 +53,10 @@ window.AMSTrack = {
   trajectoryCompare:null,
   focusedCompare:null,
   focusedCompareZoom:4,
+  aerial:null,       // R105: local aerial-style map (OpenStreetMap) for the loaded track, or null
+  aerialIndex:null,
+  aerialShown:false, // whether the last aerialMarkup() emitted the image (base strokes hide only then)
+  sectorStarts:null, // R105: simulator sector starts (LapDistPct), e.g. iRacing SplitTimeInfo; never estimated
   gpsProjection:null,
   yawOffset:0,
   artworkCalibration:null,
@@ -68,7 +72,154 @@ window.AMSTrack = {
     return Object.assign(Object.create(this),{contextName:name,hostId,stackId,background:true,
       centerline:[],reference:null,activePath:null,activeEntry:null,officialCorners:null,
       elevationProfile:null,gpsProjection:null,artworkCalibration:null,loadedMap:null,
-      trajectoryCompare:null,focusedCompare:null,loadQueue:null,progress:0});
+      trajectoryCompare:null,focusedCompare:null,loadQueue:null,progress:0,aerial:null,sectorStarts:null});
+  },
+
+  // Background contexts (engineer, replay, live) must not overwrite the visible map source label.
+  statusNode(){return this.background?null:document.getElementById("trackSource");},
+
+  async getAerialIndex(){
+    if(this.aerialIndex)return this.aerialIndex;
+    try{
+      const res=await fetch("media/tracks/aerial-index.json?v=r106",{cache:"no-cache"});
+      const data=res.ok?await res.json():null;
+      this.aerialIndex=Array.isArray(data?.tracks)?data.tracks:[];
+    }catch{this.aerialIndex=[];}
+    return this.aerialIndex;
+  },
+
+  // R105: an aerial map is used only when the venue name matches, the layout is not excluded
+  // and (when known) the lap length agrees within 4%. Otherwise the existing map sources apply.
+  async resolveAerial(identity,estimatedLength=null){
+    const list=await this.getAerialIndex();
+    if(!list.length)return null;
+    const meta=identity?.metadata||{};
+    const name=" "+this.normalize([identity?.trackName,meta.TrackName,meta.TrackDisplayName].filter(Boolean).join(" "))+" ";
+    const layout=" "+this.normalize([identity?.configHint,meta.TrackConfigName].filter(Boolean).join(" "))+" ";
+    const est=Number(estimatedLength),hasLen=Number.isFinite(est)&&est>0;
+    const usable=t=>Array.isArray(t?.reference?.gps_points)&&t.reference.gps_points.length>=3&&!!t.bounds&&Number(t.lengthM)>0;
+    const lengthOk=(t,slack=0)=>hasLen?Math.abs(est-t.lengthM)/t.lengthM<=(Number(t.lengthTolerance)||.04)+slack:!t.requireLength;
+    // An exact simulator TrackID identifies the layout; the length only has to be plausible.
+    const trackId=String(identity?.trackId||meta.TrackID||"").trim();
+    if(trackId){
+      const exact=list.find(t=>(t?.trackIds||[]).map(String).includes(trackId));
+      if(exact)return usable(exact)&&(!hasLen||lengthOk(exact,.02))?exact:null;
+    }
+    for(const t of list){
+      if(!usable(t))continue;
+      if(!(t.aliases||[]).some(a=>name.includes(" "+this.normalize(a)+" ")))continue;
+      if((t.excludeLayouts||[]).some(w=>(name+layout).includes(" "+this.normalize(w)+" ")))continue;
+      // Multi-layout venues may name the layout the map shows; without that layout word there is no map.
+      if((t.requireLayout||[]).length&&!t.requireLayout.some(w=>layout.includes(" "+this.normalize(w)+" ")))continue;
+      // Venues with several layouts need a known, matching lap length; otherwise keep the existing map.
+      if(!lengthOk(t))continue;
+      return t;
+    }
+    return null;
+  },
+
+  // Simulator sector starts as LapDistPct, from the lap metadata (iRacing SplitTimeInfo). Never estimated.
+  readSectorStarts(telemetry){
+    const raw=this.telemetryMetadata(telemetry)?.SectorStartPcts;
+    if(typeof raw!=="string"||!raw.trim())return null;
+    const list=raw.split(",").map(Number).filter(v=>Number.isFinite(v)&&v>0&&v<1).sort((a,b)=>a-b);
+    return list.length?list:null;
+  },
+
+  // The bundled image must actually load; otherwise the existing map sources are used.
+  aerialImageReady(url){
+    if(typeof Image!=="function")return Promise.resolve(true);
+    return new Promise(resolve=>{
+      const img=new Image(),done=ok=>{clearTimeout(timer);resolve(ok);};
+      const timer=setTimeout(()=>done(false),5000);
+      img.onload=()=>done(true); // load = decodable; SVGs without intrinsic size may report naturalWidth 0
+      img.onerror=()=>done(false);img.src=url;
+    });
+  },
+
+  drawAerial(t,sectors=null){
+    if(!this.drawGpsReference(t.reference))return false;
+    this.aerial=t;this.sectorStarts=sectors;
+    this.reference.source=!t.noOsm?"Mapa aéreo AMS · OpenStreetMap":"Mapa aéreo AMS · voltas reais";
+    this.reference.name=[t.title,t.layout].filter(Boolean).join(" · ");
+    if(!(Number(this.reference.lengthM)>0))this.reference.lengthM=Number(t.lengthM)||null;
+    const corners=(t.corners||[]).filter(c=>Number.isFinite(Number(c?.progress))&&Number.isInteger(Number(c?.turn)));
+    this.officialCorners=corners.length?corners.map((c,i)=>{
+      const p=Number(c.progress),prev=Number(corners[(i+corners.length-1)%corners.length].progress),next=Number(corners[(i+1)%corners.length].progress);
+      const before=((p-prev)+1)%1||1,after=((next-p)+1)%1||1,half=Math.min(.018,before*.38,after*.38);
+      const metric=this.cornerMetric(p);
+      return {index:Number(c.turn),p,sign:metric.sign,direction:metric.sign>0?"Direita":metric.sign<0?"Esquerda":"—",
+        entry:Math.max(0,p-half),exit:Math.min(1,p+half),official:true,name:c.name||null,approx:!!c.approx,
+        label:"Curva "+c.turn+(c.name?" · "+c.name:"")};
+    }).filter(x=>x.exit>x.entry):null;
+    this.renderDashboardCompareMap();
+    return true;
+  },
+
+  // Aerial image + corner badges + simulator sector ends, in the same 1000x600 view units as the centreline.
+  // R115 (web): OpenStreetMap data needs a visible credit next to the map (ODbL). The app keeps it in the
+  // map status; on the public site a link sits in the corner of each visible map stage.
+  osmCredit(svg){
+    const host=svg?.parentElement;if(!host)return;
+    const position=getComputedStyle(host).position;if(position==='absolute'||position==='fixed')return; // mini maps live inside a credited stage
+    const on=!!this.aerialShown&&!!this.aerial&&!this.aerial.noOsm;
+    let link=host.querySelector(':scope > a.ams-osm-credit');
+    if(on&&!link){
+      link=document.createElement('a');link.className='ams-osm-credit';link.href='https://www.openstreetmap.org/copyright';
+      link.target='_blank';link.rel='noopener noreferrer';link.textContent='© OpenStreetMap';
+      link.title=window.AMSi18n?.getLanguage?.()==='en'?'Map data © OpenStreetMap contributors (ODbL)':'Dados do mapa © contribuidores do OpenStreetMap (ODbL)';
+      host.appendChild(link);
+    }
+    if(link)link.hidden=!on;
+    host.classList.toggle('ams-osm-host',on&&position==='static');
+  },
+
+  aerialMarkup(options={}){
+    const t=this.aerial,proj=this.gpsProjection;
+    let html="";this.aerialShown=false;
+    if(t&&proj){
+      const a=proj.project(t.bounds.north,t.bounds.west),b=proj.project(t.bounds.south,t.bounds.east);
+      if([a.x,a.y,b.x,b.y].every(Number.isFinite)&&b.x>a.x&&b.y>a.y){
+        html+='<image class="ams-aerial-layer" href="'+t.image+'" x="'+a.x.toFixed(2)+'" y="'+a.y.toFixed(2)+'" width="'+(b.x-a.x).toFixed(2)+
+          '" height="'+(b.y-a.y).toFixed(2)+'" preserveAspectRatio="none"></image>';
+        this.aerialShown=true;
+      }
+      if(options.labels!==false){
+        html+='<g class="ams-aerial-corners">';
+        for(const c of t.corners||[]){
+          const p=proj.project(Number(c.lat),Number(c.lon));
+          const ox=Number(c.outE)||0,oy=Number(c.outS)||0;
+          if(!Number.isFinite(p.x)||!Number.isFinite(p.y))continue;
+          const bx=p.x+ox*19,by=p.y+oy*19,esc=s=>String(s).replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
+          html+='<g class="ams-aerial-corner'+(c.approx?' approx':'')+'"><line x1="'+(p.x+ox*5).toFixed(1)+'" y1="'+(p.y+oy*5).toFixed(1)+'" x2="'+(bx-ox*7).toFixed(1)+'" y2="'+(by-oy*7).toFixed(1)+'"></line>'+
+            '<circle cx="'+bx.toFixed(1)+'" cy="'+by.toFixed(1)+'" r="7"></circle><text x="'+bx.toFixed(1)+'" y="'+(by+3.2).toFixed(1)+'" text-anchor="middle">'+Number(c.turn)+'</text>'+
+            (c.showName&&c.name?'<text class="name" x="'+(bx+(ox>=0?10:-10)).toFixed(1)+'" y="'+(by+3).toFixed(1)+'" text-anchor="'+(ox>=0?"start":"end")+'">'+esc(c.name)+'</text>':'')+
+            '<title>Curva '+Number(c.turn)+(c.name?' · '+esc(c.name):'')+(c.approx?' · posição aproximada':'')+' · OpenStreetMap</title></g>';
+        }
+        html+='</g>';
+      }
+    }
+    if(options.labels!==false&&this.sectorStarts?.length&&this.centerline.length>2){
+      html+='<g class="ams-sector-marks">';
+      this.sectorStarts.forEach((s,i)=>{
+        const p=this.localPoint(s),q=this.localPoint(s+.002);
+        if(!p||!q)return;
+        const dx=q.x-p.x,dy=q.y-p.y,len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;
+        html+='<g><line x1="'+(p.x-nx*11).toFixed(1)+'" y1="'+(p.y-ny*11).toFixed(1)+'" x2="'+(p.x+nx*11).toFixed(1)+'" y2="'+(p.y+ny*11).toFixed(1)+'"></line>'+
+          '<text x="'+(p.x+nx*15).toFixed(1)+'" y="'+(p.y+ny*15+3).toFixed(1)+'">FIM S'+(i+1)+'</text><title>Fim do sector '+(i+1)+' · simulador</title></g>';
+      });
+      html+='</g>';
+    }
+    return html;
+  },
+
+  clearLoadedMap(){
+    this.centerline=[];this.loadedMap=null;this.reference=null;this.gpsProjection=null;this.aerial=null;this.sectorStarts=null;
+    this.elevationProfile=null;this.artworkCalibration=null;this.activePath=null;
+    this.activeEntry=null;this.officialCorners=null;this.yawOffset=0;
+    this.focusedCompare=null;this.trajectoryCompare=null;
+    const host=this.mapHost();if(host)host.innerHTML='';
+    this.mapStack()?.querySelectorAll('img.track-layer').forEach(image=>image.remove());
   },
 
   mapHost(){return document.getElementById(this.hostId||'trackMotionSvg');},
@@ -848,7 +999,28 @@ window.AMSTrack = {
   async loadTrack(trackName,configHint="",telemetry=null,options={}){
     this.elevationProfile=null;
     this.artworkCalibration=null;
-    const status=document.getElementById("trackSource");
+    // R105: a local aerial map (bundled with the app, OpenStreetMap-based) wins when it matches the
+    // venue, layout and lap length. It needs no network and uses the same GPS projection as the laps.
+    this.aerial=null;
+    this.officialCorners=null; // never carry one track's official numbering into the next load
+    this.sectorStarts=null;    // set only once a map for this lap has been drawn
+    const sectors=this.readSectorStarts(telemetry);
+    try{
+      const identity=this.telemetryTrackIdentity(trackName,configHint,telemetry);
+      const estimated=this.estimateLapLength(telemetry)||this.metadataTrackLengthM(identity.metadata);
+      const aerial=await this.resolveAerial(identity,estimated);
+      if(aerial&&await this.aerialImageReady(aerial.image)){
+        this.elevationProfile=null;this.artworkCalibration=null;this.activeEntry=null;
+        if(this.drawAerial(aerial,sectors)){
+          const status=this.statusNode();
+          if(status)status.textContent="MAPA AÉREO · "+aerial.title+(!aerial.noOsm?" · © OpenStreetMap":"");
+          requestAnimationFrame(()=>this.setPosition(this.progress));
+          return {entry:null,reference:aerial.reference,aerial:true};
+        }
+        this.aerial=null;
+      }
+    }catch(err){this.aerial=null;console.warn("AMS aerial map:",err);}
+    const status=this.statusNode();
     try{
       if(status)status.textContent="A localizar referência…";
       const identity=this.telemetryTrackIdentity(trackName,configHint,telemetry);
@@ -934,8 +1106,7 @@ window.AMSTrack = {
       requestAnimationFrame(()=>this.setPosition(this.progress));
       return {entry,reference:null};
     }catch(err){
-      this.elevationProfile=null;
-      this.centerline=[];
+      this.clearLoadedMap();
       if(status)status.textContent="Mapa indisponível";
       console.warn("AMS track map:",err);
       return null;
@@ -1081,7 +1252,9 @@ window.AMSTrack = {
       .join(" ");
     const point=this.localPoint(this.progress)||this.centerline[0];
 
-    host.innerHTML=
+    const aerialHtml=this.aerialMarkup();
+    host.classList.toggle("ams-aerial",!!this.aerialShown);this.osmCredit(host);
+    host.innerHTML=aerialHtml+
       '<polyline class="compare-focus-track-edge" points="'+base+'"></polyline>'+
       '<polyline class="compare-focus-track-road" points="'+base+'"></polyline>'+
       '<circle id="dashboardMapCursor" class="dashboard-map-cursor" cx="'+point.x.toFixed(2)+'" cy="'+point.y.toFixed(2)+'" r="9"></circle>';
@@ -1121,7 +1294,8 @@ window.AMSTrack = {
     svg.setAttribute("preserveAspectRatio","xMidYMid meet");
 
     const full=this.centerline.filter((_,i)=>i%3===0).map(p=>p.x.toFixed(2)+","+p.y.toFixed(2)).join(" ");
-    let html='<polyline class="analysis-track-base" points="'+full+'"></polyline>';
+    let html=this.aerialMarkup({labels:false})+'<polyline class="analysis-track-base" points="'+full+'"></polyline>';
+    svg.classList.toggle("ams-aerial",!!this.aerialShown);this.osmCredit(svg);
 
     for(const s of segments||[]){
       const pts=this.slicePoints(Number(s.start)||0,Number(s.end)||0,50);
@@ -1502,7 +1676,8 @@ window.AMSTrack = {
     const pathR=ref?this.svgPath(ref.points):"";
     const start=this.localPoint(0)||this.centerline[0];
 
-    let html='<polyline class="trajectory-track-base" points="'+base+'"></polyline>';
+    let html=this.aerialMarkup()+'<polyline class="trajectory-track-base" points="'+base+'"></polyline>';
+    svg.classList.toggle("ams-aerial",!!this.aerialShown);this.osmCredit(svg);
     html+='<path class="trajectory-line trajectory-a ghost" d="'+pathA+'"></path>';
     html+='<path id="trajectoryProgressA" class="trajectory-line trajectory-a progress" d="'+pathA+'"></path>';
     if(ref){
@@ -1782,7 +1957,7 @@ window.AMSTrack = {
         '<td>'+fmtApex(row.apexShift)+'</td>'+
         '<td class="'+(Math.abs(row.exitDiff||0)>.7?"trajectory-diff":"")+'">'+fmtLine(row.exitDiff)+'</td>'+
         '<td>'+fmtSpeed(row.speedA,row.speedR)+' km/h</td>'+
-        '<td class="'+(Number(row.zoneDelta)>0?"loss-cell":"gain-cell")+'">'+fmtDelta(row.zoneDelta)+'</td>';
+        '<td class="'+(!Number.isFinite(row.zoneDelta)?"":row.zoneDelta>0?"loss-cell":"gain-cell")+'">'+fmtDelta(row.zoneDelta)+'</td>';
       tr.title=this.trajectoryCoachMessage(row);
       tr.addEventListener("click",()=>{
         this.setTrajectoryPosition(row.apexA);
@@ -1863,12 +2038,14 @@ window.AMSTrack = {
     const base=this.centerline.filter((_,i)=>i%2===0).map(p=>p.x.toFixed(2)+","+p.y.toFixed(2)).join(" ");
     svg.setAttribute("viewBox",full.x+" "+full.y+" "+full.w+" "+full.h);
     svg.setAttribute("preserveAspectRatio","xMidYMid meet");
-    svg.innerHTML=
+    const aerialBase=this.aerialMarkup({labels:false});
+    svg.classList.toggle("ams-aerial",!!this.aerialShown);this.osmCredit(svg);mini.classList.toggle("ams-aerial",!!this.aerialShown);this.osmCredit(mini);
+    svg.innerHTML=aerialBase+
       '<polyline class="compare-focus-track-edge" points="'+base+'"></polyline>'+
       '<polyline class="compare-focus-track-road" points="'+base+'"></polyline>';
     mini.setAttribute("viewBox",full.x+" "+full.y+" "+full.w+" "+full.h);
     mini.setAttribute("preserveAspectRatio","xMidYMid meet");
-    mini.innerHTML='<polyline class="compare-mini-track" points="'+base+'"></polyline>';
+    mini.innerHTML=aerialBase+'<polyline class="compare-mini-track" points="'+base+'"></polyline>';
 
     const refRaw=this.reconstructTrajectory(lapRef);
     const aRaw=this.reconstructTrajectory(lapA);
@@ -1893,7 +2070,7 @@ window.AMSTrack = {
     const sw=this.focusedStrokeWidths();
 
     svg.setAttribute("preserveAspectRatio","xMidYMid meet");
-    svg.innerHTML=
+    svg.innerHTML=aerialBase+
       '<polyline class="compare-focus-track-edge" style="stroke-width:'+sw.edge.toFixed(2)+'" points="'+base+'"></polyline>'+
       '<polyline class="compare-focus-track-road" style="stroke-width:'+sw.road.toFixed(2)+'" points="'+base+'"></polyline>'+
       '<path class="compare-focus-line trajectory-a ghost" style="stroke-width:'+Math.max(1,sw.line*.72).toFixed(2)+'" d="'+pathA+'"></path>'+
@@ -1905,7 +2082,7 @@ window.AMSTrack = {
 
     mini.setAttribute("viewBox",full.x+" "+full.y+" "+full.w+" "+full.h);
     mini.setAttribute("preserveAspectRatio","xMidYMid meet");
-    mini.innerHTML=
+    mini.innerHTML=aerialBase+
       '<polyline class="compare-mini-track" points="'+base+'"></polyline>'+
       '<path class="compare-mini-line trajectory-a" d="'+pathA+'"></path>'+
       '<path class="compare-mini-line trajectory-ref" d="'+pathR+'"></path>';

@@ -13,7 +13,8 @@
     { "route": "/", "headers": { "Cache-Control": "no-cache" } },
     { "route": "/js/*", "headers": { "Cache-Control": "public, max-age=3600" } },
     { "route": "/css/*", "headers": { "Cache-Control": "public, max-age=3600" } },
-    { "route": "/vendor/*", "headers": { "Cache-Control": "public, max-age=2592000, immutable" } }
+    { "route": "/vendor/*", "headers": { "Cache-Control": "public, max-age=2592000, immutable" } },
+    { "route": "/media/*", "headers": { "Cache-Control": "public, max-age=86400" } }
   ],
   "mimeTypes": {
     ".json": "application/json",

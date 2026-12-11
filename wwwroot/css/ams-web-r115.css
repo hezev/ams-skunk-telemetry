@@ -2,3 +2,19 @@
 /* A faixa da sessão ocupa o espaço livre da barra de topo; cada item encolhe com reticências em vez de ficar cortado a 25%. */
 header.topbar .session-strip{flex:1 1 auto!important;min-width:0}
 header.topbar .session-strip>*:nth-child(n){max-width:none!important;flex:0 1 auto;min-width:0}
+/* Mapas aéreos AMS (OpenStreetMap), iguais à app desktop (app.css R105): imagem por baixo do traçado, curvas e fim de sectores. */
+.ams-aerial .compare-focus-track-edge,.ams-aerial .compare-focus-track-road,.ams-aerial .trajectory-track-base,.ams-aerial .compare-mini-track{opacity:0}
+.ams-aerial .analysis-track-base{opacity:.35}
+.ams-aerial-layer{pointer-events:none}
+.ams-aerial-corner line{stroke:#fff;stroke-width:1;opacity:.85}
+.ams-aerial-corner circle{fill:#101418;stroke:#ffd23f;stroke-width:1.4}
+.ams-aerial-corner.approx circle{stroke-dasharray:2 1.4}
+.ams-aerial-corner text{fill:#fff;font:700 8.5px "Segoe UI",Arial,sans-serif}
+.ams-aerial-corner text.name{font-weight:600;font-size:8px;stroke:#101418;stroke-width:2.4px;paint-order:stroke}
+.ams-sector-marks line{stroke:#ff9f1c;stroke-width:2.4;stroke-dasharray:3 2}
+.ams-sector-marks text{fill:#ff9f1c;font:700 8px "Segoe UI",Arial,sans-serif;stroke:#101418;stroke-width:2.4px;paint-order:stroke}
+/* R115: crédito OpenStreetMap visível no canto de cada mapa aéreo (ODbL). */
+.ams-osm-host{position:relative}
+a.ams-osm-credit{position:absolute;right:6px;bottom:6px;z-index:6;padding:1px 6px;border-radius:3px;background:rgba(8,12,18,.78);color:#e8eef5;font:600 10px/1.4 "Segoe UI",Arial,sans-serif;text-decoration:none}
+a.ams-osm-credit:hover,a.ams-osm-credit:focus-visible{text-decoration:underline;color:#fff}
+a.ams-osm-credit[hidden]{display:none}
