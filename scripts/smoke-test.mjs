@@ -13,15 +13,19 @@ for(const [name,src] of [["app",app],["analysis",analysis],["charts",charts],["t
   catch(err){ throw new Error(name+" syntax: "+err.message); }
 }
 
-for(const id of ["telemetryLapSelect","telemetryReferenceSelect","engineeringAnalysisMount","telemetryReferenceTime","telemetryLapDelta"]){
+for(const id of ["telemetryLapSelect","engineeringAnalysisMount"]){
   if(!index.includes('id="'+id+'"')) throw new Error("Missing index id "+id);
 }
 
-for(const id of ["zoomStart","zoomEnd","miniSectorCount","analysisTrackSvg","trajectoryCompareSvg","trajectoryCompareStatus","trajectoryCoachCurrent","trajectoryCoachBody","sectorAnalysisBody","miniSectorBody","drivingEventsBody"]){
+for(const id of ["zoomStart","zoomEnd","miniSectorCount","trajectoryCompareSvg","trajectoryCompareStatus","sectorAnalysisBody","miniSectorBody","drivingEventsBody"]){
   if(!ui.includes('id="'+id+'"')) throw new Error("Missing engineering UI id "+id);
 }
-for(const id of ["compareFocusSvg","compareMiniMapSvg","compareFocusCoach","compareReplaySeek","compareFocusZoom","compareReplayBtn","compareReplayToggle"]){
-  if(!index.includes('id="'+id+'"')) throw new Error("Missing Lap Compare id "+id);
+// R116: o portal web não tem Comparação de voltas, Análise de sessão, referência na Telemetria nem mapa 3D.
+for(const gone of ['data-view="compare"','data-view="engineer"','<section id="compare"','<section id="engineer"','id="telemetryReferenceSelect"','id="telemetryReferenceTime"','id="telemetryLapDelta"','data-trace="delta"','ams-dual-map-3d']){
+  if(index.includes(gone)) throw new Error("Removed web feature is back: "+gone);
+}
+for(const gone of ['id="analysisTrackSvg"','id="trajectoryCoachBody"','<th>Ref</th>','Ref offset']){
+  if(ui.includes(gone)) throw new Error("Reference-only analysis UI is back: "+gone);
 }
 
 for(const token of ["prepareLap","comparisonProfile","detectEvents","segmentStats"]){

@@ -18,7 +18,6 @@ function emptyState(view){
     '<ol class="ams-empty-steps"><li><b>1</b>'+tr4('Abrir o AMS Telemetry no PC','Open AMS Telemetry on the PC','Ouvrir AMS Telemetry sur le PC','Abrir AMS Telemetry en el PC')+'</li><li><b>2</b>'+tr4('Entrar em pista','Get on track','Prendre la piste','Salir a pista')+'</li><li><b>3</b>'+tr4('Conduzir uma volta','Drive a lap','Faire un tour','Dar una vuelta')+'</li></ol>'+
     '<div class="ams-empty-actions">'+
     '<button type="button" class="ams-btn ams-btn-primary" data-go="telemetry">'+tr4('Ver voltas gravadas','View recorded laps','Voir les tours enregistrés','Ver vueltas grabadas')+'</button>'+
-    '<button type="button" class="ams-btn" data-go="compare">'+tr4('Comparar voltas','Compare laps','Comparer des tours','Comparar vueltas')+'</button>'+
     '<button type="button" class="ams-btn" data-dismiss>'+tr4('Mostrar painel mesmo assim','Show dashboard anyway','Afficher le tableau de bord quand même','Mostrar el panel de todos modos')+'</button></div>';};
   fill();document.addEventListener('ams:languagechange',fill);
   el.addEventListener('click',e=>{

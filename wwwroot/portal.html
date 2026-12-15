@@ -32,8 +32,6 @@
     <button data-view="telemetry">Telemetry</button>
     <button data-view="sessions">Sessions</button>
     <button data-view="laps">Laps</button>
-    <button data-view="compare">Compare</button>
-    <button data-view="engineer">Engineer</button>
     <button data-view="records">Records</button>
     <button data-view="driver">Driver</button>
     <button data-view="team">Team</button>
@@ -203,7 +201,7 @@
       <div class="titlebar">
         <div><h1>Telemetry</h1><p>Análise detalhada da telemetria gravada pelo AMS Telemetry v5.12.17</p></div>
         <div class="analysis-actions">
-          <label>Volta A <select id="telemetryLapSelect"></select></label><label>Referência <select id="telemetryReferenceSelect"></select></label>
+          <label>Volta A <select id="telemetryLapSelect"></select></label>
           <button id="exportCsvBtn" class="action-btn" type="button">Export CSV</button>
           <span id="telemetryStatus" class="chip">SEM VOLTA</span>
         </div>
@@ -215,10 +213,8 @@
         <div class="telemetry-kpis" aria-label="Indicadores da volta">
           <article class="metric"><span>Lap Time</span><strong id="telemetryLapTime">—</strong></article>
           <article class="metric"><span>Max Speed</span><strong id="telemetryMaxSpeed">—</strong></article>
-          <article class="metric"><span>Reference</span><strong id="telemetryReferenceTime">—</strong></article>
           <article class="metric"><span>Fuel Used</span><strong id="telemetryFuelUsed">—</strong></article>
           <article class="metric"><span>Peak G</span><strong id="telemetryPeakLatG">—</strong></article>
-          <article class="metric"><span>Lap Delta</span><strong id="telemetryLapDelta">—</strong></article>
         </div>
       </div>
 
@@ -230,7 +226,6 @@
         <article class="card"><div class="card-title">Gear</div><div class="chart-wrap"><canvas class="trace" data-trace="gear"></canvas></div></article>
         <article class="card"><div class="card-title">Steering</div><div class="chart-wrap"><canvas class="trace" data-trace="steering"></canvas></div></article>
         <article class="card"><div class="card-title">Steering Torque</div><div class="chart-wrap"><canvas class="trace" data-trace="steeringTorque"></canvas></div></article>
-        <article class="card telemetry-wide"><div class="card-title">Delta</div><div class="chart-wrap"><canvas class="trace" data-trace="delta"></canvas></div></article>
         <article class="card telemetry-wide"><div class="card-title">Lateral / Longitudinal G</div><div class="chart-wrap"><canvas class="trace" data-trace="gforce"></canvas></div></article>
         <article class="card"><div class="card-title">Fuel</div><div class="chart-wrap"><canvas class="trace" data-trace="fuel"></canvas></div></article>
         <article class="card"><div class="card-title">Fuel Use / Hour</div><div class="chart-wrap"><canvas class="trace" data-trace="fuelUse"></canvas></div></article>
@@ -257,267 +252,6 @@
       <article class="card table-card"><table><thead><tr><th>Lap</th><th>Time</th><th>Circuit</th><th>Car</th><th>Session</th><th>Date</th><th>Status</th></tr></thead><tbody id="lapsBody"></tbody></table></article>
     </section>
 
-    <section id="compare" class="view">
-      <div class="titlebar">
-        <div><h1>Lap Compare &amp; Corner Explorer</h1><p>Comparação sincronizada de trajectória e telemetria por posição de pista</p></div>
-        <div class="analysis-actions">
-          <label>Lap A <select id="compareLapA"></select></label>
-          <label>Reference <select id="compareLapB"></select></label>
-          <button id="compareBtn" class="action-btn" type="button">Comparar</button>
-          <button id="compareReplayBtn" class="action-btn" type="button">▶ Replay</button>
-        </div>
-      </div>
-
-      <div class="compare-map-kpi-layout">
-        <article class="card compare-focus-card">
-          <div class="card-head">
-            <div>
-              <div class="card-title">Track Focus · Trajectory Compare</div>
-              <div class="trajectory-subtitle">Vista ampliada acompanha automaticamente o ponto atual</div>
-            </div>
-            <div class="trajectory-toolbar">
-              <span class="trajectory-legend"><i class="a"></i> Lap A</span>
-              <span class="trajectory-legend"><i class="ref"></i> Reference</span>
-              <span id="compareFocusStatus" class="chip">Seleciona duas voltas</span>
-            </div>
-          </div>
-
-          <div id="compareFocusStage" class="compare-focus-stage">
-            <svg id="compareFocusSvg" aria-label="Vista ampliada da trajectória"></svg>
-            <div class="compare-mini-map">
-              <svg id="compareMiniMapSvg" aria-label="Mapa geral da pista"></svg>
-            </div>
-            <div class="compare-focus-hud">
-              <div><span>Position A / Ref</span><strong id="compareFocusPosition">0.0%</strong></div>
-              <div><span>Separation</span><strong id="compareFocusSeparation">—</strong></div>
-              <div><span>Δ Time</span><strong id="compareFocusDelta">—</strong></div>
-            </div>
-          </div>
-
-          <div id="compareFocusCoach" class="compare-focus-coach">A análise da zona atual aparece aqui durante o replay.</div>
-
-          <div class="compare-replay-row">
-            <button id="compareReplayToggle" class="action-btn" type="button">▶</button>
-            <input id="compareReplaySeek" type="range" min="0" max="1000" value="0">
-            <span id="compareReplayPosition">0.0s</span>
-            <label>Speed
-              <select id="compareReplaySpeed">
-                <option value="0.5">0.5×</option>
-                <option value="1" selected>1×</option>
-                <option value="2">2×</option>
-                <option value="4">4×</option>
-              </select>
-            </label>
-            <label>Zoom
-              <select id="compareFocusZoom">
-                <option value="2.5">2.5×</option>
-                <option value="4" selected>4×</option>
-                <option value="6">6×</option>
-                <option value="8">8×</option>
-              </select>
-            </label>
-          </div>
-        </article>
-
-        <div class="metrics metrics-4 compare-side-kpis">
-          <article class="metric"><span>Lap A</span><strong id="compareTimeA">—</strong></article>
-          <article class="metric"><span>Reference</span><strong id="compareTimeB">—</strong></article>
-          <article class="metric"><span>Difference</span><strong id="compareDiff">—</strong></article>
-          <article class="metric"><span>Compatibility</span><strong id="compareCompatibility">—</strong></article>
-        </div>
-
-      </div>
-
-      <div class="compare-telemetry-grid">
-        <article class="card">
-          <div class="card-head"><div class="card-title">Throttle</div><div class="chip">A / REF</div></div>
-          <div class="chart-wrap big"><canvas class="trace" data-trace="compareThrottle"></canvas></div>
-        </article>
-        <article class="card">
-          <div class="card-head"><div class="card-title">Brake</div><div class="chip">A / REF</div></div>
-          <div class="chart-wrap big"><canvas class="trace" data-trace="compareBrake"></canvas></div>
-        </article>
-        <article class="card compare-wide">
-          <div class="card-head"><div class="card-title">Speed Overlay</div><div id="compareNote" class="chip">Seleciona duas voltas</div></div>
-          <div class="chart-wrap big"><canvas class="trace" data-trace="compare"></canvas></div>
-        </article>
-      </div>
-    </section>
-
-
-    <section id="engineer" class="view">
-      <div class="titlebar">
-        <div>
-          <h1>Session Intelligence &amp; AI Engineer</h1>
-          <p>Onde perdes tempo por condução e como melhorar na próxima volta</p>
-        </div>
-        <div class="analysis-actions">
-          <label>Session <select id="engineerSessionSelect"></select></label>
-          <button id="engineerAnalyzeBtn" class="action-btn" type="button">Analyse Session</button>
-          <span id="engineerStatus" class="chip">Seleciona uma sessão</span>
-        </div>
-      </div>
-
-      <details class="card" id="engineerReplayPanel">
-        <summary>Replay · Engineer</summary>
-        <div class="card-head"><div class="card-title">Replay · Engineer</div><span id="engineerReplayStatus" class="chip">Seleciona uma volta</span></div>
-        <div class="analysis-actions">
-          <label>Volta <select id="engineerReplayLapSelect"></select></label>
-          <button id="engineerReplayBtn" class="action-btn" type="button">▶ Replay</button>
-          <input id="engineerReplaySeek" aria-label="Posição do replay Engineer" type="range" min="0" max="1000" value="0">
-          <span id="engineerReplayTime">0.0s</span>
-          <label>Speed <select id="engineerReplaySpeed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
-        </div>
-        <div id="engineerReplayMap" class="ams-pitwall-map" style="height:260px"></div>
-        <div class="metrics metrics-4">
-          <article class="metric"><span>Speed</span><strong id="engineerReplayVelocity">—</strong></article>
-          <article class="metric"><span>Throttle</span><strong id="engineerReplayThrottle">—</strong></article>
-          <article class="metric"><span>Brake</span><strong id="engineerReplayBrake">—</strong></article>
-          <article class="metric"><span>Gear</span><strong id="engineerReplayGear">—</strong></article>
-        </div>
-      </details>
-
-      <div class="metrics metrics-6 engineer-mockup-kpis" aria-label="Resumo de inteligência da sessão">
-        <article class="metric"><span>BIGGEST GAIN</span><strong id="engineerBiggestGain">—</strong><small id="engineerBiggestGainDetail">Potencial de melhoria por zona</small></article>
-        <article class="metric"><span>MAIN LOSS AREA</span><strong id="engineerMainLoss">—</strong><small id="engineerMainLossDetail">Maior perda mediana por zona</small></article>
-        <article class="metric"><span>BRAKING CONSISTENCY</span><strong id="engineerBrakingConsistency">—</strong><small id="engineerBrakingDetail">Zonas com travagem repetível</small></article>
-        <article class="metric"><span>THROTTLE CONFIDENCE</span><strong id="engineerThrottleConfidence">—</strong><small id="engineerThrottleDetail">Zonas com throttle repetível</small></article>
-        <article class="metric"><span>TRAFFIC EFFECT</span><strong id="engineerTrafficEffect">—</strong><small id="engineerTrafficDetail">Sem dados de tráfego validados</small></article>
-        <article class="metric engineer-focus-kpi"><span>RECOMMENDED FOCUS</span><strong id="engineerRecommendedFocus">—</strong><small id="engineerFocusDetail">À espera de análise</small></article>
-      </div>
-
-      <div class="engineer-mockup-layout">
-        <div class="engineer-mockup-map-column">
-      <article class="card engineer-track-card">
-        <div class="card-head"><div><div class="card-title">Track Analysis</div><div class="trajectory-subtitle">Traçado de referência carregado · sessão selecionada</div></div><span id="engineerMapStatus" class="chip">SEM TRAÇADO</span></div>
-        <div class="engineer-map-stage"><svg id="engineerTrackSvg" viewBox="0 0 1000 600" aria-label="Traçado e zonas de perda de tempo da sessão"></svg><p id="engineerMapEmpty">Seleciona e analisa uma sessão com mapa validado para visualizar o traçado.</p><div class="engineer-map-legend" id="engineerMapLegend" hidden>Perda de condução nesta volta <span class="gain">Menor</span><span class="mid">Intermédia</span><span class="loss">Maior</span></div></div>
-      </article>
-
-      <article class="card engineer-priority-card">
-        <div class="card-head">
-          <div>
-            <div class="card-title">Next Stint Priorities</div>
-            <div class="trajectory-subtitle">Máximo três objetivos · primeiro execução, depois setup</div>
-          </div>
-        </div>
-        <div id="engineerPriorities" class="engineer-priorities">Sem análise.</div>
-      </article>
-
-
-        </div>
-        <div class="engineer-mockup-insights-column">
-          <div class="engineer-key-insights card">
-            <div class="card-head"><div class="card-title">Key Insights</div><span class="chip">THIS SESSION</span></div>
-            <div class="engineer-key-insights-body">
-              <article class="card engineer-finding-card"><div class="card-head"><div class="card-title">Strengths</div><span class="chip">EVIDENCE</span></div><div id="engineerStrengths" class="engineer-finding-list">Analisa uma sessão para identificar zonas consistentes.</div></article>
-              <article class="card engineer-finding-card"><div class="card-head"><div class="card-title">Weaknesses</div><span class="chip">EVIDENCE</span></div><div id="engineerWeaknesses" class="engineer-finding-list">Aguarda dados da sessão.</div></article>
-              <article class="card engineer-finding-card"><div class="card-head"><div class="card-title">Suggested Drills</div><span class="chip">NEXT STINT</span></div><div id="engineerDrills" class="engineer-finding-list">As recomendações baseiam-se nas prioridades analisadas.</div></article>
-              <article class="card engineer-finding-card engineer-anomaly-card"><div class="card-head"><div class="card-title">Detected Anomalies</div><span class="chip">EVIDENCE</span></div><div id="engineerAnomalies" class="engineer-finding-list">A aguardar telemetria para detetar variações invulgares.</div></article>
-            </div>
-          </div>
-      <div class="engineer-grid">
-        <article class="card">
-          <div class="card-head">
-            <div class="card-title">Engineer Verdict</div>
-            <div class="chip">EVIDENCE FIRST</div>
-          </div>
-          <div id="engineerVerdict" class="engineer-verdict">Analisa uma sessão para gerar o diagnóstico.</div>
-          <div class="engineer-influence">
-            <div>
-              <span>Driver influence</span><strong id="engineerDriverShare">—</strong>
-              <i><b id="engineerDriverBar"></b></i>
-            </div>
-            <div>
-              <span>Setup influence</span><strong id="engineerSetupShare">—</strong>
-              <i><b id="engineerSetupBar"></b></i>
-            </div>
-          </div>
-          <div class="engineer-facts">
-            <div><span>Absolute theoretical</span><strong id="engineerAbsolute">—</strong></div>
-            <div><span>Driver opportunity</span><strong id="engineerDriverPotential">—</strong></div>
-          </div>
-        </article>
-
-        <article class="card">
-          <div class="card-head">
-            <div class="card-title">Setup Assessment</div>
-            <div class="chip">PROVISIONAL</div>
-          </div>
-          <div class="engineer-setup-kpi">
-            <div><span>Potential setup gain</span><strong id="engineerSetupPotential">—</strong></div>
-            <div><span>Confidence</span><strong id="engineerSetupConfidence">—</strong></div>
-          </div>
-          <p id="engineerSetupText" class="engineer-note">A estimativa de setup só é apresentada quando existem padrões repetíveis suficientes.</p>
-        </article>
-      </div>        </div>
-        <div class="engineer-mockup-ai-column">
-      <article class="card engineer-ai-card">
-        <div class="card-head">
-          <div>
-            <div class="card-title">AI Performance Engineer</div>
-            <div class="trajectory-subtitle">Como melhorar os pontos fracos da tua última volta</div>
-          </div>
-          <div class="engineer-ai-actions">
-            <span id="engineerAiStatus" class="chip">AI READY</span>
-            <button id="engineerAiBtn" class="action-btn" type="button">Explicar como melhorar</button>
-          </div>
-        </div>
-        <div class="engineer-ai-suggestions" aria-label="Questões rápidas ao engenheiro">
-          <button type="button" data-engineer-prompt="Qual é a principal zona onde estou a perder tempo?">Onde perco mais tempo?</button>
-          <button type="button" data-engineer-prompt="Como posso melhorar a consistência na travagem?">Melhorar travagem</button>
-          <button type="button" data-engineer-prompt="Dá-me um plano simples para praticar estes pontos fracos.">Plano de treino</button>
-          <button type="button" data-engineer-prompt="Como posso trabalhar a saída nas zonas identificadas?">Como trabalhar a saída?</button>
-        </div>
-        <div id="engineerAiOutput" class="engineer-ai-output">Analisa a sessão para receber um plano de treino dos pontos fracos.</div>
-        <div class="engineer-ai-question">
-          <input id="engineerQuestion" type="text" maxlength="1200" placeholder="Como praticar esta curva?">
-          <button id="engineerAskBtn" class="action-btn" type="button">Ask Engineer</button>
-        </div>
-        <div class="engineer-ai-foot">Começa pela primeira prioridade. Treina uma mudança de cada vez.</div>
-      </article>
-
-        </div>
-      </div>
-
-      <div class="engineer-bottom-grid">
-        <article class="card engineer-scorecard-card"><div class="card-head"><div class="card-title">Driver Scorecard</div><span class="chip">SESSION</span></div><div class="engineer-scorecard"><div><span>Consistency</span><strong id="engineerScoreConsistency">—</strong></div><div><span>Lap variance σ</span><strong id="engineerScoreVariance">—</strong></div><div><span>Driver influence</span><strong id="engineerScoreDriver">—</strong></div><div><span>Zones analysed</span><strong id="engineerScoreZones">—</strong></div></div></article>
-
-        <article class="card engineer-lap-comparison">
-          <div class="card-head"><div><div class="card-title">Lap Comparison</div><div class="trajectory-subtitle" id="engineerComparisonStatus">Última volta válida vs melhor volta da sessão · apenas telemetria real</div></div><span id="engineerComparisonDelta" class="chip">—</span></div>
-          <div class="engineer-compare-legend"><span class="latest">Última volta válida</span><span class="best">Melhor volta</span></div>
-          <div class="engineer-compare-plots">
-            <div><span>Speed</span><svg id="engineerCompareSpeed" viewBox="0 0 560 95" preserveAspectRatio="none" role="img" aria-label="Comparação da velocidade por posição de pista"></svg></div>
-            <div><span>Throttle</span><svg id="engineerCompareThrottle" viewBox="0 0 560 95" preserveAspectRatio="none" role="img" aria-label="Comparação do acelerador por posição de pista"></svg></div>
-          </div>
-          <p id="engineerComparisonEmpty" class="engineer-compare-empty">Analisa uma sessão com pelo menos duas voltas completas para comparar os gráficos.</p>
-        </article>
-      </div>
-
-
-      <details class="engineer-secondary-details">
-        <summary>Detalhes da sessão</summary>
-        <div class="metrics metrics-4">
-        <article class="metric"><span>Best Lap</span><strong id="engineerBestLap">—</strong></article>
-        <article class="metric"><span>Consistent Pace</span><strong id="engineerPace">—</strong></article>
-        <article class="metric"><span>Achievable Lap</span><strong id="engineerAchievable">—</strong></article>
-        <article class="metric"><span>Consistency</span><strong id="engineerConsistency">—</strong></article>
-      </div>
-      </details>
-
-      <article class="card table-card">
-        <div class="card-head">
-          <div>
-            <div class="card-title">Evidence by Zone</div>
-            <div class="trajectory-subtitle">Só perdas de condução · última volta vs melhor volta da sessão</div>
-          </div>
-        </div>
-        <table class="engineer-table">
-          <thead><tr><th>Zona</th><th>Perda nesta volta</th><th>O que acontece</th><th>O que trabalhar</th></tr></thead>
-          <tbody id="engineerEvidenceBody"></tbody>
-        </table>
-        <p id="engineerEvidenceEmpty" class="engineer-evidence-empty" role="status"></p>
-      </article>
-    </section>
 
     <section id="records" class="view">
       <div class="titlebar"><div><h1>AMS Lap Records</h1><p>Recorde por simulador, pista e carro · as tuas voltas, as da tua equipa e as voltas partilhadas</p></div></div>
@@ -634,7 +368,6 @@
   <script src="js/ams-setup-mockup-v37.js?v=r115"></script>
   <script src="js/ams-setup-session-v38.js?v=r115"></script>
   <script src="js/ams-setup-snapshots-v39.js?v=r115"></script>
-  <script type="module" src="js/ams-dual-map-3d-v41.js?v=r115"></script>
 <script src="js/ams-i18n.js?v=r115"></script>
 <script src="js/ams-live-pitwall-map.js?v=r115"></script>
 <script src="js/ams-web-live.js?v=r115"></script>

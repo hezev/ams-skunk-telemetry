@@ -25,7 +25,7 @@
   }
   body #telemetry.view.active>.telemetry-map-kpi-layout>.telemetry-kpis{
     order:-1;flex:none;
-    display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-template-rows:none!important;
+    display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:none!important;
     gap:1px!important;margin:0!important;padding:0!important;
     background:var(--ams-line)!important;border:1px solid var(--ams-line)!important;border-radius:var(--ams-radius-panel,8px);overflow:hidden;
   }
@@ -42,9 +42,8 @@
     color:var(--ams-text)!important;font-size:clamp(17px,1.35vw,22px)!important;font-weight:700!important;
     font-variant-numeric:tabular-nums!important;line-height:1.2!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   }
-  /* Cores das maquetes: volta A amarela, referência azul. */
+  /* Cor da maquete: volta A amarela. */
   body #telemetry.view.active>.telemetry-map-kpi-layout>.telemetry-kpis>.metric:nth-child(1)>span{color:var(--ams-lapA)!important}
-  body #telemetry.view.active>.telemetry-map-kpi-layout>.telemetry-kpis>.metric:nth-child(3)>span{color:var(--ams-ref)!important}
 
   body #telemetry.view.active>.telemetry-map-kpi-layout>#telemetryMapFirst{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
   body #telemetry.view.active>.telemetry-map-kpi-layout>#telemetryMapFirst>.card{

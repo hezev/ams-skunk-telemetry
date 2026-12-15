@@ -52,7 +52,7 @@ Object.assign(dict,{
 "Track Map":["Mapa da pista","Track Map"],
 "Track map":["Mapa da pista","Track map"],
 "Track layout":["Traçado da pista","Track layout"],
-"Trajectory Compare":["Comparação de trajetórias","Trajectory Compare"],
+"Trajectory Compare":["Comparação de trajetórias","Trajectory Compare"],"Trajectory":["Trajetória","Trajectory"],
 "Trajectory Coach":["Treinador de trajetória","Trajectory Coach"],
 "Brake":["Travão","Brake"],
 "Throttle":["Acelerador","Throttle"],

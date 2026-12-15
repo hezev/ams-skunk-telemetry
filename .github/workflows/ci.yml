@@ -39,7 +39,6 @@ jobs:
           npx playwright install --with-deps chromium
           cd ../..
           node tests/integration/team-endurance-workspace.mjs
-          node tests/integration/engineer-workspace.mjs
       - name: Check bilingual JavaScript and integration
         run: |
           node --check wwwroot/js/ams-i18n.js
@@ -58,12 +57,9 @@ jobs:
       - name: Public pages and navigation
         run: node scripts/public-pages-smoke.mjs
 
-      - name: Preserve 2D map and validate 3D opt-in
+      - name: Validate 2D map JavaScript
         run: |
-          node --check wwwroot/js/ams-dual-map-3d-v41.js
           node --check wwwroot/js/app.js
-          node scripts/3d-map-safety-smoke.mjs
-          node scripts/3d-elevation-drone-smoke.mjs
           node --check wwwroot/js/track-map.js
 
       - name: Validate concept module JavaScript

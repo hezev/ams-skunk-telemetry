@@ -76,8 +76,7 @@ try{
  await page.waitForFunction(()=>document.querySelectorAll('#teamSharedLaps tr').length===4);
  assert.equal(await page.locator('#teamManagement .team-member').count(),2);
  assert.equal(await page.evaluate(()=>window.injected),undefined,'Peer names must remain plain text');
- assert.equal(await page.locator('#engineerSessionSelect option').count(),2,'Session IDs from different pilots must not merge');
- assert.equal(await page.locator('#compareLapB option').evaluateAll(options=>options.some(o=>o.value.startsWith('peer'))),true,'Shared laps available as comparison references');
+ // R116: o portal web já não tem as vistas Engenheiro nem Comparação de voltas.
  await page.locator('#teamPilotFilter').selectOption(peer);
  assert.equal(await page.locator('#teamSharedLaps tr').count(),2);
  await page.locator('#teamSharedLaps [data-team-action="open_lap"]').first().click();

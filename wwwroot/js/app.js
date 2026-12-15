@@ -387,10 +387,10 @@
     setText("cursorTimeA",fmtSec(v.ta));
     setText("cursorTimeB",fmtSec(v.tb));
     setText("cursorTimeDelta",fmtDelta(v.delta));
-    setText("cursorSpeed",fmtPair(v.a.speed,v.b.speed,1,"km/h"));
-    setText("cursorBrake",fmtPair(v.a.brake,v.b.brake,0,"%"));
-    setText("cursorThrottle",fmtPair(v.a.throttle,v.b.throttle,0,"%"));
-    setText("cursorGear",(Number.isFinite(v.a.gear)?Math.round(v.a.gear):"—")+" / "+(Number.isFinite(v.b.gear)?Math.round(v.b.gear):"—"));
+    setText("cursorSpeed",fmtNum(v.a.speed,1," km/h"));
+    setText("cursorBrake",fmtNum(v.a.brake,0,"%"));
+    setText("cursorThrottle",fmtNum(v.a.throttle,0,"%"));
+    setText("cursorGear",Number.isFinite(v.a.gear)?String(Math.round(v.a.gear)):"—");
     AMSTrack.setAnalysisPosition(progress);
     AMSTrack.setTrajectoryPosition(progress);
     AMSTrack.setTrajectoryCoachingPosition(progress);
@@ -408,8 +408,6 @@
       tr.innerHTML=`<td><strong>S${z.index}</strong></td>
         <td>${(z.start*100).toFixed(1)}–${(z.end*100).toFixed(1)}%</td>
         <td>${fmtSec(z.a?.time)}</td>
-        <td>${fmtSec(z.b?.time)}</td>
-        <td class="${zoneClass(z.delta)}"><strong>${fmtDelta(z.delta)}</strong></td>
         <td>${fmtNum(z.a?.minSpeed,1)} / ${fmtNum(z.a?.maxSpeed,1)} km/h</td>
         <td>${fmtNum(z.a?.peakBrake,0,"%")}</td>
         <td>${fmtNum(z.a?.avgThrottle,0,"%")}</td>`;
@@ -434,8 +432,6 @@
       tr.innerHTML=`<td><strong>MS${z.index}</strong></td>
         <td>${(z.start*100).toFixed(1)}–${(z.end*100).toFixed(1)}%</td>
         <td>${fmtSec(z.a?.time)}</td>
-        <td>${fmtSec(z.b?.time)}</td>
-        <td class="${zoneClass(z.delta)}"><strong>${fmtDelta(z.delta)}</strong></td>
         <td>${fmtNum(z.a?.minSpeed,1)} / ${fmtNum(z.a?.maxSpeed,1)}</td>
         <td>${fmtNum(z.a?.peakBrake,0,"%")}</td>
         <td>${fmtNum(z.a?.avgThrottle,0,"%")}</td>
@@ -461,11 +457,11 @@
       const tr=document.createElement("tr");
       tr.innerHTML=`<td><span class="event-tag ${e.type}">${e.type==="brake"?"BRAKE":"THROTTLE"}</span></td>
         <td>${(e.position*100).toFixed(1)}%</td><td>${fmtNum(e.speed,1," km/h")}</td>
-        <td>${input}</td><td>${e.type==="brake"?fmtSec(e.duration):"—"}</td><td>${offset}</td>`;
+        <td>${input}</td><td>${e.type==="brake"?fmtSec(e.duration):"—"}</td>`;
       tr.addEventListener("click",()=>setZoomWindow(Math.max(0,e.position*100-2),Math.min(100,e.position*100+4)));
       body.appendChild(tr);
     }
-    if(!body.children.length)body.innerHTML='<tr><td colspan="6">Sem eventos detetados.</td></tr>';
+    if(!body.children.length)body.innerHTML='<tr><td colspan="5">Sem eventos detetados.</td></tr>';
   }
 
   async function refreshEngineeringAnalysis(){
